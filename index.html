@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f4f7f1">
+    <title>歩数ランキング</title>
+  </head>
+  <body>
+    <header class="header">
+      <a class="brand" href="#"><span class="brand-mark" aria-hidden="true">↗</span>歩数ランキング</a>
+      <nav aria-label="メインメニュー">
+        <a id="admin-link" href="#admin" hidden>管理画面</a>
+        <button id="logout" class="quiet" type="button" hidden>ログアウト</button>
+      </nav>
+    </header>
+
+    <main>
+      <p id="notice" class="notice" role="status" hidden></p>
+
+      <section id="auth" class="card auth" hidden aria-labelledby="auth-title">
+        <h1 id="auth-title">ログイン</h1>
+        <p class="muted">歩数を記録して、チームの順位を確認できます。</p>
+        <form id="auth-form">
+          <label id="name-label" hidden>表示名<input name="displayName" maxlength="50" autocomplete="nickname"></label>
+          <label>メールアドレス<input name="email" type="email" autocomplete="email" required></label>
+          <label>パスワード<input name="password" type="password" minlength="6" autocomplete="current-password" required></label>
+          <button class="primary" id="auth-submit" type="submit">ログイン</button>
+        </form>
+        <button id="auth-toggle" class="quiet" type="button">アカウントを作成</button>
+      </section>
+
+      <section id="dashboard" hidden aria-labelledby="dashboard-title">
+        <div class="hero">
+          <div>
+            <p id="greeting" class="greeting"></p>
+            <h1 id="dashboard-title">歩数ダッシュボード</h1>
+            <p id="my-team" class="team-line"></p>
+          </div>
+        </div>
+        <div class="date-bar">
+          <div class="date-shortcuts">
+            <button id="today" type="button">今日</button>
+            <button id="yesterday" type="button">昨日</button>
+          </div>
+          <label class="date-label">記録日<input id="date" type="date" required></label>
+        </div>
+        <div class="dashboard-grid">
+          <section class="card" aria-labelledby="progress-title">
+            <h2 id="progress-title">目標達成度</h2>
+            <div class="progress-summary">
+              <p><strong id="percent">—</strong><span> %</span></p>
+              <p id="goal-label" class="muted"></p>
+            </div>
+            <progress id="progress" max="100" value="0" aria-labelledby="progress-title"></progress>
+            <p id="step-summary" class="muted"></p>
+          </section>
+          <section class="card" aria-labelledby="record-title">
+            <h2 id="record-title">歩数を記録</h2>
+            <form id="steps-form">
+              <label>選択日の歩数<input name="count" type="number" min="0" max="1000000" step="1" inputmode="numeric" placeholder="例 7500" required></label>
+              <button class="primary" type="submit">歩数を保存</button>
+            </form>
+            <p id="steps-status" class="feedback" role="status"></p>
+          </section>
+        </div>
+        <section class="card ranking" aria-labelledby="ranking-title">
+          <div class="section-heading">
+            <h2 id="ranking-title">チーム順位</h2>
+            <p id="ranking-date" class="muted"></p>
+          </div>
+          <p class="muted">選択日に記録されたチームの合計歩数で集計</p>
+          <ol id="ranking-list" class="ranking-list"></ol>
+          <p id="ranking-empty" class="muted" hidden></p>
+        </section>
+      </section>
+
+      <section id="admin" hidden aria-labelledby="admin-title">
+        <a class="back" href="#">← ランキングへ戻る</a>
+        <h1 id="admin-title">管理画面</h1>
+        <p id="admin-status" class="feedback" role="status"></p>
+        <div class="dashboard-grid">
+          <section class="card" aria-labelledby="team-title">
+            <h2 id="team-title">チームを追加</h2>
+            <form id="team-form">
+              <label>チーム名<input name="name" maxlength="50" required></label>
+              <button class="primary" type="submit">追加</button>
+            </form>
+          </section>
+          <section class="card" aria-labelledby="goal-title">
+            <h2 id="goal-title">共通の一日目標</h2>
+            <form id="goal-form">
+              <label>目標歩数<input name="goal" type="number" min="1" max="1000000" step="1" inputmode="numeric" required></label>
+              <button class="primary" type="submit">目標を保存</button>
+            </form>
+          </section>
+        </div>
+        <section class="card ranking" aria-labelledby="members-title">
+          <h2 id="members-title">参加者のチーム割り当て</h2>
+          <p class="muted">所属を変更すると、過去の記録も変更後のチームに集計されます。</p>
+          <div id="members"></div>
+        </section>
+      </section>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

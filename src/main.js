@@ -1,0 +1,349 @@
+import { createClient } from '@supabase/supabase-js'
+import './style.css'
+
+const byId = (id) => document.getElementById(id)
+const number = new Intl.NumberFormat('ja-JP')
+const tokyoDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' })
+const dateField = byId('date')
+const stepsForm = byId('steps-form')
+const stepsButton = stepsForm.querySelector('button')
+const authForm = byId('auth-form')
+const countField = stepsForm.elements.count
+
+const projectUrl = import.meta.env.VITE_SUPABASE_URL
+const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+const supabase = projectUrl && publishableKey ? createClient(projectUrl, publishableKey) : null
+
+let user
+let authRequest = 0
+let isAdmin = false
+let signup = false
+let screenRequest = 0
+let savingSteps = false
+let loadedDay = null
+
+function status(id, message = '', error = false) {
+  const node = byId(id)
+  node.textContent = message
+  node.classList.toggle('error', error)
+  if (id === 'notice') node.hidden = !message
+}
+
+function today() {
+  return tokyoDate.format(new Date())
+}
+
+function yesterday() {
+  const date = new Date(today() + 'T00:00:00Z')
+  date.setUTCDate(date.getUTCDate() - 1)
+  return date.toISOString().slice(0, 10)
+}
+
+function rowText(tag, value, className) {
+  const element = document.createElement(tag)
+  element.textContent = value
+  if (className) element.className = className
+  return element
+}
+
+function result({ data, error }) {
+  if (error) throw error
+  return data
+}
+
+function updateDateButtons() {
+  dateField.max = today()
+  byId('today').setAttribute('aria-pressed', String(dateField.value === today()))
+  byId('yesterday').setAttribute('aria-pressed', String(dateField.value === yesterday()))
+}
+
+function updateStepsForm() {
+  const unavailable = loadedDay !== dateField.value || savingSteps
+  stepsButton.disabled = unavailable
+  countField.disabled = unavailable
+}
+
+function renderRanking(teams, ownTeam) {
+  const rows = teams.map((team) => {
+    const row = document.createElement('li')
+    const mine = team.team_id === ownTeam
+    if (mine) row.classList.add('mine')
+    const label = rowText('span', team.team_name, 'team-name')
+    label.append(rowText('small', (mine ? '自分のチーム · ' : '') + number.format(team.recorded_members) + '人が記録', 'team-detail'))
+    row.append(rowText('span', team.team_rank + '位', 'rank'), label, rowText('strong', number.format(team.total_steps) + ' 歩'))
+    return row
+  })
+  byId('ranking-list').replaceChildren(...rows)
+  const empty = byId('ranking-empty')
+  empty.textContent = 'チームはまだ登録されていません。'
+  empty.hidden = rows.length > 0
+}
+
+async function loadDashboard(request) {
+  updateDateButtons()
+  loadedDay = null
+  updateStepsForm()
+  countField.value = ''
+  byId('percent').textContent = '—'
+  byId('progress').value = 0
+  for (const id of ['greeting', 'my-team', 'goal-label', 'step-summary']) byId(id).textContent = ''
+  byId('ranking-list').replaceChildren()
+  byId('ranking-empty').hidden = true
+  const day = dateField.value
+  byId('ranking-date').textContent = day
+  if (!dateField.validity.valid) return
+
+  const [profile, settings, entry, teams] = (await Promise.all([
+    supabase.from('profiles').select('display_name,team_id').eq('id', user.id).single(),
+    supabase.from('settings').select('daily_goal').eq('id', true).single(),
+    supabase.from('steps').select('step_count').eq('user_id', user.id).eq('day', day).maybeSingle(),
+    supabase.rpc('team_ranking', { selected_day: day }),
+  ])).map(result)
+  if (request !== screenRequest) return
+
+  byId('greeting').textContent = profile.display_name + ' さん'
+  const ownTeam = teams.find((team) => team.team_id === profile.team_id)
+  byId('my-team').textContent = ownTeam ? ownTeam.team_name + ' · ' + ownTeam.team_rank + '位' : 'チーム未所属'
+  const percentage = Math.floor((entry?.step_count ?? 0) / settings.daily_goal * 100)
+  byId('percent').textContent = entry ? number.format(percentage) : '—'
+  byId('progress').value = Math.min(100, percentage)
+  byId('goal-label').textContent = '目標 ' + number.format(settings.daily_goal) + ' 歩'
+  byId('step-summary').textContent = entry ? number.format(entry.step_count) + ' 歩を記録済み' : 'この日の記録はまだありません。'
+  countField.value = entry?.step_count ?? ''
+  loadedDay = day
+  updateStepsForm()
+  renderRanking(teams, profile.team_id)
+}
+
+async function adminAction(form, action, message, refresh = false) {
+  const button = form.querySelector('button')
+  const adminId = user?.id
+  if (!isAdmin || !adminId || button.disabled) return
+  button.disabled = true
+  status('admin-status')
+  try {
+    result(await action())
+    if (user?.id !== adminId || location.hash !== '#admin') return
+    if (refresh) await render()
+    status('admin-status', message)
+  } catch {
+    if (user?.id === adminId && location.hash === '#admin') {
+      status('admin-status', '保存できませんでした。入力内容や権限を確認してください。', true)
+    }
+  } finally {
+    button.disabled = false
+  }
+}
+
+function renderMember(profile, teams) {
+  const form = document.createElement('form')
+  form.className = 'member'
+  const name = rowText('span', profile.display_name + ' · ' + profile.id.slice(0, 8), 'member-name')
+  const select = document.createElement('select')
+  select.setAttribute('aria-label', profile.display_name + ' のチーム')
+  select.add(new Option('未所属', ''))
+  for (const team of teams) select.add(new Option(team.name, team.id))
+  select.value = profile.team_id ?? ''
+  const button = rowText('button', '保存', 'primary')
+  button.type = 'submit'
+  form.append(name, select, button)
+  form.addEventListener('submit', (event) => {
+    event.preventDefault()
+    const teamId = select.value ? Number(select.value) : null
+    void adminAction(form, () => supabase.from('profiles').update({ team_id: teamId }).eq('id', profile.id).select('id').single(), 'チームの割り当てを保存しました。')
+  })
+  return form
+}
+
+async function loadAdmin(request) {
+  const members = byId('members')
+  members.replaceChildren()
+  const goalInput = byId('goal-form').elements.goal
+  goalInput.form.querySelector('button').disabled = true
+  const [teams, profiles, settings] = (await Promise.all([
+    supabase.from('teams').select('id,name').order('name'),
+    supabase.from('profiles').select('id,display_name,team_id').order('display_name').order('id'),
+    supabase.from('settings').select('daily_goal').eq('id', true).single(),
+  ])).map(result)
+  if (request !== screenRequest) return
+  goalInput.value = settings.daily_goal
+  goalInput.form.querySelector('button').disabled = false
+  members.replaceChildren(...(profiles.length ? profiles.map((profile) => renderMember(profile, teams)) : [rowText('p', '参加者はまだいません。', 'muted')]))
+}
+
+async function render() {
+  const request = ++screenRequest
+  const wantsAdmin = location.hash === '#admin'
+  byId('auth').hidden = Boolean(user)
+  byId('logout').hidden = !user
+  byId('admin-link').hidden = !user || !isAdmin
+  byId('admin').hidden = !user || !wantsAdmin || !isAdmin
+  byId('dashboard').hidden = !user || wantsAdmin
+  status('notice')
+  if (!user) {
+    if (wantsAdmin) status('notice', '管理画面を開くにはログインしてください。')
+    return
+  }
+  if (wantsAdmin && !isAdmin) {
+    byId('dashboard').hidden = false
+    status('notice', '管理画面を開く権限がありません。', true)
+  }
+  try {
+    if (wantsAdmin && isAdmin) await loadAdmin(request)
+    else await loadDashboard(request)
+  } catch {
+    if (request === screenRequest) status('notice', 'データを読み込めませんでした。接続を確認して再読み込みしてください。', true)
+  }
+}
+
+function dateChanged() {
+  status('steps-status')
+  void render()
+}
+
+function bindEvents() {
+  byId('auth-toggle').addEventListener('click', () => {
+    signup = !signup
+    byId('auth-title').textContent = signup ? 'アカウントを作成' : 'ログイン'
+    byId('name-label').hidden = !signup
+    authForm.elements.displayName.required = signup
+    authForm.elements.password.autocomplete = signup ? 'new-password' : 'current-password'
+    byId('auth-submit').textContent = signup ? '登録する' : 'ログイン'
+    byId('auth-toggle').textContent = signup ? 'ログインに戻る' : 'アカウントを作成'
+    status('notice')
+  })
+
+  authForm.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const { email, password, displayName } = authForm.elements
+    const submit = byId('auth-submit')
+    const toggle = byId('auth-toggle')
+    const creating = signup
+    if (creating && !displayName.value.trim()) {
+      status('notice', '表示名を入力してください。', true)
+      return
+    }
+    submit.disabled = toggle.disabled = true
+    status('notice')
+    try {
+      const credentials = { email: email.value.trim(), password: password.value }
+      if (creating) {
+        const data = result(await supabase.auth.signUp({
+          ...credentials,
+          options: { data: { display_name: displayName.value.trim() }, emailRedirectTo: location.origin + location.pathname },
+        }))
+        if (!data.session) status('notice', '確認メールが届いたら、メール内のリンクを開いてください。')
+      } else {
+        result(await supabase.auth.signInWithPassword(credentials))
+      }
+      password.value = ''
+    } catch {
+      status('notice', creating ? '登録できませんでした。入力内容を確認してください。' : 'ログインできませんでした。メールアドレスとパスワードを確認してください。', true)
+    } finally {
+      submit.disabled = toggle.disabled = false
+    }
+  })
+
+  byId('logout').addEventListener('click', async () => {
+    try {
+      result(await supabase.auth.signOut())
+    } catch {
+      status('notice', 'ログアウトできませんでした。再度お試しください。', true)
+    }
+  })
+
+  dateField.addEventListener('change', dateChanged)
+  byId('today').addEventListener('click', () => {
+    dateField.value = today()
+    dateChanged()
+  })
+  byId('yesterday').addEventListener('click', () => {
+    dateField.value = yesterday()
+    dateChanged()
+  })
+
+  stepsForm.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const day = dateField.value
+    if (!user || loadedDay !== day || savingSteps || !stepsForm.reportValidity() || countField.value === '') return
+    const userId = user.id
+    const stepCount = countField.valueAsNumber
+    savingSteps = true
+    updateStepsForm()
+    status('steps-status')
+    try {
+      result(await supabase.from('steps').upsert({ user_id: userId, day, step_count: stepCount }, { onConflict: 'user_id,day' }))
+      if (user?.id !== userId || location.hash === '#admin') return
+      await render()
+      if (dateField.value === day) status('steps-status', '歩数を保存しました。')
+    } catch {
+      if (user?.id === userId && dateField.value === day) status('steps-status', '歩数を保存できませんでした。再度お試しください。', true)
+    } finally {
+      savingSteps = false
+      updateStepsForm()
+    }
+  })
+
+  byId('team-form').addEventListener('submit', (event) => {
+    event.preventDefault()
+    const form = event.currentTarget
+    const name = form.elements.namedItem('name').value.trim()
+    if (!name) {
+      status('admin-status', 'チーム名を入力してください。', true)
+      return
+    }
+    void adminAction(form, async () => {
+      const response = await supabase.from('teams').insert({ name })
+      if (!response.error) form.reset()
+      return response
+    }, 'チームを追加しました。', true)
+  })
+
+  byId('goal-form').addEventListener('submit', (event) => {
+    event.preventDefault()
+    const form = event.currentTarget
+    const dailyGoal = form.elements.goal.valueAsNumber
+    void adminAction(form, () => supabase.from('settings').update({ daily_goal: dailyGoal }).eq('id', true).select('id').single(), '目標を保存しました。')
+  })
+
+  window.addEventListener('hashchange', () => {
+    status('admin-status')
+    status('steps-status')
+    void render()
+  })
+}
+
+async function changeUser(nextUser) {
+  if (user !== undefined && user?.id === nextUser?.id) return
+  const request = ++authRequest
+  ++screenRequest
+  user = nextUser
+  isAdmin = false
+  byId('admin-link').hidden = true
+  byId('admin').hidden = true
+  byId('dashboard').hidden = true
+  status('admin-status')
+  status('steps-status')
+  if (!user) {
+    await render()
+    return
+  }
+  byId('auth').hidden = true
+  const { data, error } = await supabase.rpc('is_step_admin')
+  if (request !== authRequest) return
+  isAdmin = data === true
+  await render()
+  if (error && request === authRequest) status('notice', '管理者権限を確認できませんでした。再読み込みしてください。', true)
+}
+
+if (supabase) {
+  dateField.value = today()
+  bindEvents()
+  status('notice', '接続中…')
+  // Supabase API calls run after the auth event callback returns.
+  supabase.auth.onAuthStateChange((_event, session) => {
+    setTimeout(() => void changeUser(session?.user ?? null), 0)
+  })
+} else {
+  status('notice', 'Supabase の接続設定が必要です。リポジトリの README に沿って設定してください。')
+}
