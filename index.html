@@ -9,15 +9,19 @@
   <body>
     <header class="header">
       <a class="brand" href="#"><span class="brand-mark" aria-hidden="true">↗</span>歩数ランキング</a>
-      <nav aria-label="メインメニュー">
-        <a href="#admin">管理画面</a>
-        <a href="#admin-register">管理者登録</a>
-        <button id="logout" class="quiet" type="button" hidden>ログアウト</button>
+      <nav id="main-menu" aria-label="メインメニュー" hidden>
+        <a id="admin-shortcut" href="#admin" hidden>管理画面</a>
+        <button id="logout" class="quiet" type="button">ログアウト</button>
       </nav>
     </header>
 
     <main>
       <p id="notice" class="notice" role="status" hidden></p>
+
+      <aside id="participant-preview" class="participant-preview" aria-label="表示モード" hidden>
+        <strong>利用者画面を表示中</strong>
+        <a class="back" href="#admin">管理画面へ戻る</a>
+      </aside>
 
       <section id="auth" class="card auth" hidden aria-labelledby="auth-title">
         <h1 id="auth-title">ログイン</h1>
@@ -108,8 +112,10 @@
       </section>
 
       <section id="admin" hidden aria-labelledby="admin-title">
-        <a class="back" href="#">← ランキングへ戻る</a>
-        <h1 id="admin-title">管理画面</h1>
+        <div class="section-heading admin-heading">
+          <h1 id="admin-title">管理画面</h1>
+          <a class="back" href="#participant">利用者画面を見る</a>
+        </div>
         <p id="admin-status" class="feedback" role="status"></p>
         <div class="dashboard-grid">
           <section class="card" aria-labelledby="team-title">
@@ -134,6 +140,16 @@
         </section>
       </section>
     </main>
+
+    <footer class="footer">
+      <details>
+        <summary>管理者向け</summary>
+        <nav aria-label="管理者向けリンク">
+          <a href="#admin">管理画面</a>
+          <a href="#admin-register">管理者登録</a>
+        </nav>
+      </details>
+    </footer>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

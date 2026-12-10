@@ -212,8 +212,11 @@ async function render() {
   const request = ++screenRequest
   const wantsAdmin = location.hash === '#admin'
   const wantsRegistration = location.hash === '#admin-register'
+  const viewingParticipant = isAdmin && location.hash === '#participant'
   byId('auth').hidden = Boolean(user)
-  byId('logout').hidden = !user
+  byId('main-menu').hidden = !user
+  byId('admin-shortcut').hidden = !isAdmin || wantsAdmin || viewingParticipant
+  byId('participant-preview').hidden = !viewingParticipant
   byId('admin').hidden = !user || !wantsAdmin || !isAdmin
   byId('admin-denied').hidden = !user || !wantsAdmin || isAdmin
   byId('admin-registration').hidden = !user || !wantsRegistration
@@ -397,6 +400,7 @@ function bindEvents() {
   window.addEventListener('hashchange', () => {
     status('admin-status')
     status('steps-status')
+    window.scrollTo(0, 0)
     void render()
   })
 }
@@ -407,6 +411,8 @@ async function changeUser(nextUser) {
   ++screenRequest
   user = nextUser
   isAdmin = false
+  byId('admin-shortcut').hidden = true
+  byId('participant-preview').hidden = true
   byId('admin').hidden = true
   byId('admin-denied').hidden = true
   byId('admin-registration').hidden = true
