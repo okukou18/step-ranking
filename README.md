@@ -13,14 +13,13 @@
 ## GitHub Pages への公開
 
 1. この変更一式をリポジトリの `main` に反映します。
-2. GitHub のリポジトリで **Settings → Secrets and variables → Actions → Variables → New repository variable** を開き、次の2項目を登録します。
+2. GitHub のリポジトリで **Settings → Secrets and variables → Actions → Variables → New repository variable** を開き、公開キーを登録します。
 
    | Name | Value |
    | --- | --- |
-   | `VITE_SUPABASE_URL` | Supabase の Project URL |
-   | `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase の Publishable key |
+   | `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase の Publishable key または従来の `anon` / `public` キー |
 
-   この2項目はブラウザに配信されます。Supabase の Secret key や `service_role` キーは登録しないでください。
+   このキーはブラウザに配信されます。Supabase の Secret key や `service_role` キーは登録しないでください。公開時は `https://cihujznpzlrvbalvnbqe.supabase.co` に接続します。別のプロジェクトに接続する場合は、同じ画面で `VITE_SUPABASE_URL` にその Project URL を設定します。
 
 3. **Settings → Pages → Build and deployment → Source** で **GitHub Actions** を選びます。Pages の利用可否はリポジトリの公開範囲と GitHub のプランに従います。
 4. **Actions → Deploy GitHub Pages → Run workflow** で `main` を選び、**Run workflow** を押します。成功したら実行結果の公開 URL を開きます。以後は `main` への反映で自動公開されます。

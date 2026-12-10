@@ -31,8 +31,14 @@ jobs:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          test -n "$VITE_SUPABASE_URL" || { echo "Set VITE_SUPABASE_URL in repository Actions variables"; exit 1; }
-          test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || { echo "Set VITE_SUPABASE_PUBLISHABLE_KEY in repository Actions variables"; exit 1; }
+          if [ -z "$VITE_SUPABASE_URL" ]; then
+            export VITE_SUPABASE_URL=https://cihujznpzlrvbalvnbqe.supabase.co
+            echo "::notice title=Supabase URL::VITE_SUPABASE_URL が未設定のため、step-ranking の Project URL を使用します。"
+          fi
+          if [ -z "$VITE_SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::error title=Supabase の公開キーが未設定です::Settings → Secrets and variables → Actions → Variables で VITE_SUPABASE_PUBLISHABLE_KEY を登録してください。"
+            exit 1
+          fi
           npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
