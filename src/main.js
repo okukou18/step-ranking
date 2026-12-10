@@ -18,6 +18,7 @@ let user
 let authRequest = 0
 let isAdmin = false
 let signup = false
+let registrationId
 let screenRequest = 0
 let savingSteps = false
 let loadedDay = null
@@ -86,7 +87,7 @@ async function loadDashboard(request) {
   countField.value = ''
   byId('percent').textContent = '—'
   byId('progress').value = 0
-  for (const id of ['greeting', 'my-team', 'goal-label', 'step-summary']) byId(id).textContent = ''
+  for (const id of ['greeting', 'account-number', 'my-team', 'goal-label', 'step-summary']) byId(id).textContent = ''
   byId('ranking-list').replaceChildren()
   byId('ranking-empty').hidden = true
   const day = dateField.value
@@ -94,7 +95,7 @@ async function loadDashboard(request) {
   if (!dateField.validity.valid) return
 
   const [profile, settings, entry, teams] = (await Promise.all([
-    supabase.from('profiles').select('display_name,team_id').eq('id', user.id).single(),
+    supabase.from('profiles').select('display_name,team_id,user_number').eq('id', user.id).single(),
     supabase.from('settings').select('daily_goal').eq('id', true).single(),
     supabase.from('steps').select('step_count').eq('user_id', user.id).eq('day', day).maybeSingle(),
     supabase.rpc('team_ranking', { selected_day: day }),
@@ -102,6 +103,7 @@ async function loadDashboard(request) {
   if (request !== screenRequest) return
 
   byId('greeting').textContent = profile.display_name + ' さん'
+  byId('account-number').textContent = 'ユーザーID ' + profile.user_number
   const ownTeam = teams.find((team) => team.team_id === profile.team_id)
   byId('my-team').textContent = ownTeam ? ownTeam.team_name + ' · ' + ownTeam.team_rank + '位' : 'チーム未所属'
   const percentage = Math.floor((entry?.step_count ?? 0) / settings.daily_goal * 100)
@@ -138,7 +140,7 @@ async function adminAction(form, action, message, refresh = false) {
 function renderMember(profile, teams) {
   const form = document.createElement('form')
   form.className = 'member'
-  const name = rowText('span', profile.display_name + ' · ' + profile.id.slice(0, 8), 'member-name')
+  const name = rowText('span', profile.display_name + ' · ユーザーID ' + profile.user_number, 'member-name')
   const select = document.createElement('select')
   select.setAttribute('aria-label', profile.display_name + ' のチーム')
   select.add(new Option('未所属', ''))
@@ -162,7 +164,7 @@ async function loadAdmin(request) {
   goalInput.form.querySelector('button').disabled = true
   const [teams, profiles, settings] = (await Promise.all([
     supabase.from('teams').select('id,name').order('name'),
-    supabase.from('profiles').select('id,display_name,team_id').order('display_name').order('id'),
+    supabase.from('profiles').select('id,display_name,team_id,user_number').order('user_number'),
     supabase.from('settings').select('daily_goal').eq('id', true).single(),
   ])).map(result)
   if (request !== screenRequest) return
@@ -201,21 +203,55 @@ function dateChanged() {
   void render()
 }
 
+function setSignup(creating) {
+  signup = creating
+  registrationId = creating ? crypto.randomUUID() : undefined
+  const { displayName, userNumber, password } = authForm.elements
+  byId('auth-title').textContent = creating ? 'アカウントを作成' : 'ログイン'
+  byId('auth-help').textContent = creating
+    ? '登録するとユーザーIDが発行されます。パスワードは8文字以上で設定してください。'
+    : '歩数を記録して、チームの順位を確認できます。'
+  byId('name-label').hidden = !creating
+  byId('user-number-label').hidden = creating
+  displayName.disabled = !creating
+  displayName.required = creating
+  userNumber.disabled = creating
+  userNumber.required = !creating
+  password.autocomplete = creating ? 'new-password' : 'current-password'
+  password.minLength = creating ? 8 : 0
+  byId('auth-submit').textContent = creating ? '登録する' : 'ログイン'
+  byId('auth-toggle').textContent = creating ? 'ログインに戻る' : 'アカウントを作成'
+}
+
+async function accountErrorMessage(error) {
+  const response = error?.context
+  if (response?.status === 429) return '試行回数が多いため、少し時間をおいてお試しください。'
+  const details = response instanceof Response ? await response.json().catch(() => null) : null
+  switch (details?.error) {
+    case 'registration_conflict':
+      return '最初の登録で入力したパスワードで、もう一度お試しください。'
+    case 'invalid_password':
+      return '8文字以上のパスワードを入力してください。長い場合は短くしてください。'
+    case 'invalid_name':
+      return '表示名を1〜50文字で入力してください。'
+    case 'invalid_credentials':
+      return 'ユーザーIDとパスワードを確認してください。'
+    case 'invalid_request':
+      return '入力内容を確認してください。'
+    default:
+      return 'アカウントに接続できませんでした。時間をおいて再度お試しください。'
+  }
+}
+
 function bindEvents() {
   byId('auth-toggle').addEventListener('click', () => {
-    signup = !signup
-    byId('auth-title').textContent = signup ? 'アカウントを作成' : 'ログイン'
-    byId('name-label').hidden = !signup
-    authForm.elements.displayName.required = signup
-    authForm.elements.password.autocomplete = signup ? 'new-password' : 'current-password'
-    byId('auth-submit').textContent = signup ? '登録する' : 'ログイン'
-    byId('auth-toggle').textContent = signup ? 'ログインに戻る' : 'アカウントを作成'
+    setSignup(!signup)
     status('notice')
   })
 
   authForm.addEventListener('submit', async (event) => {
     event.preventDefault()
-    const { email, password, displayName } = authForm.elements
+    const { userNumber, password, displayName } = authForm.elements
     const submit = byId('auth-submit')
     const toggle = byId('auth-toggle')
     const creating = signup
@@ -226,19 +262,24 @@ function bindEvents() {
     submit.disabled = toggle.disabled = true
     status('notice')
     try {
-      const credentials = { email: email.value.trim(), password: password.value }
       if (creating) {
-        const data = result(await supabase.auth.signUp({
-          ...credentials,
-          options: { data: { display_name: displayName.value.trim() }, emailRedirectTo: location.origin + location.pathname },
+        const data = result(await supabase.functions.invoke('step-accounts', {
+          body: { action: 'register', displayName: displayName.value.trim(), password: password.value, registrationId },
         }))
-        if (!data.session) status('notice', '確認メールが届いたら、メール内のリンクを開いてください。')
+        setSignup(false)
+        displayName.value = ''
+        userNumber.value = String(data.userNumber)
+        status('notice', 'ユーザーID ' + data.userNumber + ' が発行されました。IDを控えてから、パスワードを入力してログインしてください。')
+        password.focus()
       } else {
-        result(await supabase.auth.signInWithPassword(credentials))
+        const tokens = result(await supabase.functions.invoke('step-accounts', {
+          body: { action: 'login', userNumber: Number(userNumber.value), password: password.value },
+        }))
+        result(await supabase.auth.setSession(tokens))
       }
       password.value = ''
-    } catch {
-      status('notice', creating ? '登録できませんでした。入力内容を確認してください。' : 'ログインできませんでした。メールアドレスとパスワードを確認してください。', true)
+    } catch (error) {
+      status('notice', await accountErrorMessage(error), true)
     } finally {
       submit.disabled = toggle.disabled = false
     }

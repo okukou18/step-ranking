@@ -2,17 +2,19 @@
 
 スマートフォンから日ごとの歩数を記録し、共通の一日目標に対する達成度とチーム順位を確認できます。日付の基準は日本時間です。同じ日付で再度保存すると、その日の記録が更新されます。チーム順位は選択日の合計歩数で決まり、同じ合計は同順位です。所属を変更すると過去の記録も現在の所属に集計されます。
 
+参加者は表示名とパスワードで登録します。発行された連番のユーザーIDとパスワードでログインできます。Supabase Auth には登録時に生成した内部識別用のアドレスを使います。
+
 ## Supabase の準備
 
-1. [Supabase Dashboard](https://supabase.com/dashboard) で **New project** を押してプロジェクトを作成します。
-2. 左メニューの **SQL Editor → New query** を開き、[supabase/schema.sql](supabase/schema.sql) の全文を貼り付けて **Run** を押します。新規プロジェクトで一度実行するセットアップです。歩数は本人だけが読み書きでき、ログイン済みの参加者はチーム単位の集計を見られます。
-3. **Authentication → Providers → Email** でメールログインと新規登録を有効にします。メール確認を使う場合は **Confirm email** を有効にし、一般の参加者への確認メール配信用に **Project Settings → Authentication → SMTP Settings** でカスタム SMTP を設定します（画面によっては **Authentication → Email → SMTP Settings**）。Supabase の既定の SMTP は配信先に制限があります。
-4. **Authentication → URL Configuration** を開き、**Site URL** に `https://okukou18.github.io/step-ranking/` を入力します。**Redirect URLs → Add URL** にも同じ URL を追加して保存します。独自ドメインを使う場合は、実際の公開 URL に置き換えます。
-5. ダッシュボード上部の **Connect** または **Project Settings → API Keys** で **Project URL** と **Publishable key** を取得します。Project URL は **Project Settings → Data API** でも確認できます。公開サイトではブラウザ向けの Publishable key を使用します。
+1. 新規プロジェクトでは **SQL Editor → New query** で [supabase/schema.sql](supabase/schema.sql) を一度実行します。
+2. **SQL Editor → New query** で [ユーザーIDの追加用SQL](supabase/migrations/20261210000100_user_numbers.sql) を実行します。既存プロジェクトはこの手順から始めます。既存アカウントにも番号が付き、同じパスワードでログインできます。`public.profiles` の `id` を **Authentication → Users** の UID と照合して、そのユーザーの `user_number` を確認できます。
+3. **Edge Functions → Deploy a new function → Via Editor** を開き、関数名に `step-accounts` を入力します。[index.ts](supabase/functions/step-accounts/index.ts) の全文をエディターに貼り付けて **Deploy function** を押します。
+4. **Authentication → Sign In / Providers** で **Email** プロバイダーを有効にします。番号ログイン版を公開した後、同画面の **Allow new users to sign up** をオフにすると、新規登録は `step-accounts` を通じて行われます。
+5. **Project Settings → API Keys** でブラウザ向けの **Publishable key** または **anon / public** キーを取得します。**Project Settings → Data API** で Project URL を確認できます。
 
 ## GitHub Pages への公開
 
-1. この変更一式をリポジトリの `main` に反映します。
+1. ユーザーIDの追加用SQLと `step-accounts` のデプロイが済んだら、この変更一式をリポジトリの `main` に反映します。
 2. GitHub のリポジトリで **Settings → Secrets and variables → Actions → Variables → New repository variable** を開き、公開キーを登録します。
 
    | Name | Value |
@@ -26,18 +28,17 @@
 
 ## 初回の管理者登録
 
-1. 公開サイトで **アカウントを作成** を押し、管理者として利用するメールアドレスで登録します。メール確認を有効にした場合は確認リンクを開きます。
-2. Supabase の **Authentication → Users** でそのユーザーの ID をコピーします。
-3. **SQL Editor → New query** を開き、下の UUID を貼り替えて **Run** を押します。
+1. 公開サイトで **アカウントを作成** を押し、発行されたユーザーIDを控えます。既存アカウントを管理者にする場合は `public.profiles` でその番号を確認します。
+2. **SQL Editor → New query** を開きます。下の例はユーザーID `1` を管理者にします。自分のユーザーIDを確認して、`1` の部分にその番号を入れて **Run** を押します。
 
    ```sql
    insert into public.admins (user_id)
-   values ('ここに管理者ユーザーのUUID'::uuid)
+   select id from public.profiles where user_number = 1
    on conflict do nothing;
    ```
 
-4. 公開サイトを再読み込みし、ヘッダーの **管理画面** を開きます。直接開く場合は公開 URL の末尾に `#admin` を付けます。
-5. **チームを追加** でチームを作成します。参加者が登録したら **参加者のチーム割り当て** で所属を選んで保存します。初期の一日目標は 10,000 歩で、**共通の一日目標** から変更できます。
+3. 公開サイトを再読み込みし、ヘッダーの **管理画面** を開きます。直接開く場合は公開 URL の末尾に `#admin` を付けます。
+4. **チームを追加** でチームを作成します。参加者が登録したら **参加者のチーム割り当て** で所属を選んで保存します。初期の一日目標は 10,000 歩で、**共通の一日目標** から変更できます。
 
 ## ローカル開発
 
@@ -51,4 +52,4 @@ npm run dev
 npm run build
 ```
 
-ローカルで登録確認メールのリンクを使う場合は、Supabase の **Redirect URLs** に開発サーバーの URL（通常は `http://localhost:5173/`）を追加します。
+ローカルでログインを試すには、上記のSQLと `step-accounts` を設定した開発用 Supabase プロジェクトに接続します。
