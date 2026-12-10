@@ -29,7 +29,7 @@ button:disabled { cursor: default; opacity: .55; }
 }
 .brand { display: flex; align-items: center; gap: 9px; color: inherit; text-decoration: none; font-weight: 800; }
 .brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: #d8efaa; font-size: 22px; }
-nav { display: flex; align-items: center; gap: 8px; font-size: .85rem; }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .85rem; }
 nav a, .back { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; }
 main { width: min(960px, calc(100% - 32px)); margin: 24px auto 48px; }
 .hero {
@@ -47,6 +47,11 @@ h2 { font-size: 1.15rem; margin-bottom: 12px; }
 .auth { max-width: 470px; margin: 42px auto; }
 .auth h1 { margin-bottom: 10px; }
 .auth form { margin: 20px 0 8px; }
+.account-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; }
+.registration-steps { padding-left: 1.5em; }
+.registration-steps li + li { margin-top: 6px; }
+.registration-query { margin-top: 14px; font-size: .9rem; }
+.registration-query pre { padding: 10px; background: #f4f7f1; white-space: pre-wrap; overflow-wrap: anywhere; }
 form { display: grid; gap: 12px; }
 label { display: grid; gap: 5px; font-size: .88rem; font-weight: 650; min-width: 0; }
 input, select { width: 100%; min-width: 0; border: 1px solid #bacbbf; color: inherit; background: #fff; padding: 8px 10px; font-size: 1rem; }

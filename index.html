@@ -10,7 +10,8 @@
     <header class="header">
       <a class="brand" href="#"><span class="brand-mark" aria-hidden="true">↗</span>歩数ランキング</a>
       <nav aria-label="メインメニュー">
-        <a id="admin-link" href="#admin" hidden>管理画面</a>
+        <a href="#admin">管理画面</a>
+        <a href="#admin-register">管理者登録</a>
         <button id="logout" class="quiet" type="button" hidden>ログアウト</button>
       </nav>
     </header>
@@ -74,6 +75,36 @@
           <ol id="ranking-list" class="ranking-list"></ol>
           <p id="ranking-empty" class="muted" hidden></p>
         </section>
+      </section>
+
+      <section id="admin-denied" class="card auth" hidden aria-labelledby="admin-denied-title">
+        <h1 id="admin-denied-title">管理画面</h1>
+        <p>このアカウントには管理者権限がありません。</p>
+        <div class="account-actions">
+          <a class="back" href="#admin-register">管理者登録へ</a>
+          <a class="back" href="#">ランキングへ戻る</a>
+        </div>
+      </section>
+
+      <section id="admin-registration" class="card auth" hidden aria-labelledby="admin-registration-title">
+        <h1 id="admin-registration-title">管理者登録</h1>
+        <p id="admin-registration-account" role="status"></p>
+        <div id="admin-registration-steps" hidden>
+          <ol class="registration-steps">
+            <li id="admin-registration-open">Supabase の管理アカウントで登録用SQLを開きます。</li>
+            <li id="admin-registration-run">SQL Editor の <strong>Run</strong> を押します。</li>
+            <li>このページに戻り、<strong>登録を確認</strong> を押します。</li>
+          </ol>
+          <div class="account-actions">
+            <a id="admin-sql-editor" class="back" target="_blank" rel="noopener noreferrer">Supabase で登録用SQLを開く</a>
+            <button id="check-admin-registration" class="primary" type="button">登録を確認</button>
+          </div>
+          <details class="registration-query">
+            <summary>登録用SQLを表示</summary>
+            <pre id="admin-grant-sql"></pre>
+          </details>
+        </div>
+        <a id="admin-registration-done" class="back" href="#admin" hidden>管理画面を開く</a>
       </section>
 
       <section id="admin" hidden aria-labelledby="admin-title">

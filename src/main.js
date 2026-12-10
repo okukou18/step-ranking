@@ -173,25 +173,61 @@ async function loadAdmin(request) {
   members.replaceChildren(...(profiles.length ? profiles.map((profile) => renderMember(profile, teams)) : [rowText('p', '参加者はまだいません。', 'muted')]))
 }
 
+async function loadAdminRegistration(request) {
+  const steps = byId('admin-registration-steps')
+  const account = byId('admin-registration-account')
+  steps.hidden = true
+  byId('admin-registration-done').hidden = !isAdmin
+  account.textContent = isAdmin ? 'このアカウントは管理者として登録済みです。' : ''
+  if (isAdmin) return
+
+  const profile = result(await supabase.from('profiles').select('user_number').eq('id', user.id).single())
+  if (request !== screenRequest) return
+  const userNumber = profile.user_number
+  if (!Number.isSafeInteger(userNumber) || userNumber < 1) throw new Error('Invalid user number')
+
+  const sql = [
+    'insert into public.admins (user_id)',
+    'select id from public.profiles where user_number = ' + userNumber,
+    'on conflict do nothing;',
+  ].join('\n')
+  const projectRef = new URL(projectUrl).hostname.match(/^([a-z0-9]+)\.supabase\.co$/)?.[1]
+  const editor = byId('admin-sql-editor')
+  editor.hidden = !projectRef
+  if (projectRef) {
+    const url = new URL('https://supabase.com/dashboard/project/' + projectRef + '/sql/new')
+    url.searchParams.set('content', sql)
+    url.searchParams.set('skip', 'true')
+    editor.href = url.href
+  } else {
+    byId('admin-registration-open').textContent = 'このプロジェクトの SQL Editor を開きます。'
+    byId('admin-registration-run').textContent = '下の登録用SQLを貼り付け、Run を押します。'
+  }
+  account.textContent = 'ユーザーID ' + userNumber + ' を管理者に登録します。'
+  byId('admin-grant-sql').textContent = sql
+  steps.hidden = false
+}
+
 async function render() {
   const request = ++screenRequest
   const wantsAdmin = location.hash === '#admin'
+  const wantsRegistration = location.hash === '#admin-register'
   byId('auth').hidden = Boolean(user)
   byId('logout').hidden = !user
-  byId('admin-link').hidden = !user || !isAdmin
   byId('admin').hidden = !user || !wantsAdmin || !isAdmin
-  byId('dashboard').hidden = !user || wantsAdmin
+  byId('admin-denied').hidden = !user || !wantsAdmin || isAdmin
+  byId('admin-registration').hidden = !user || !wantsRegistration
+  byId('dashboard').hidden = !user || wantsAdmin || wantsRegistration
   status('notice')
   if (!user) {
-    if (wantsAdmin) status('notice', '管理画面を開くにはログインしてください。')
+    updateAuthHeading()
     return
   }
-  if (wantsAdmin && !isAdmin) {
-    byId('dashboard').hidden = false
-    status('notice', '管理画面を開く権限がありません。', true)
-  }
+  if (wantsAdmin && !isAdmin) return
+
   try {
-    if (wantsAdmin && isAdmin) await loadAdmin(request)
+    if (wantsRegistration) await loadAdminRegistration(request)
+    else if (wantsAdmin) await loadAdmin(request)
     else await loadDashboard(request)
   } catch {
     if (request === screenRequest) status('notice', 'データを読み込めませんでした。接続を確認して再読み込みしてください。', true)
@@ -203,14 +239,23 @@ function dateChanged() {
   void render()
 }
 
+function updateAuthHeading() {
+  const messages = {
+    '#admin': ['管理者ログイン', '管理者として登録したユーザーIDとパスワードでログインしてください。'],
+    '#admin-register': ['管理者登録', '管理者にするアカウントでログインしてください。'],
+  }
+  const [title, help] = signup
+    ? ['アカウントを作成', '登録するとユーザーIDが発行されます。パスワードは8文字以上で設定してください。']
+    : messages[location.hash] ?? ['ログイン', '歩数を記録して、チームの順位を確認できます。']
+  byId('auth-title').textContent = title
+  byId('auth-help').textContent = help
+}
+
 function setSignup(creating) {
   signup = creating
   registrationId = creating ? crypto.randomUUID() : undefined
   const { displayName, userNumber, password } = authForm.elements
-  byId('auth-title').textContent = creating ? 'アカウントを作成' : 'ログイン'
-  byId('auth-help').textContent = creating
-    ? '登録するとユーザーIDが発行されます。パスワードは8文字以上で設定してください。'
-    : '歩数を記録して、チームの順位を確認できます。'
+  updateAuthHeading()
   byId('name-label').hidden = !creating
   byId('user-number-label').hidden = creating
   displayName.disabled = !creating
@@ -248,6 +293,8 @@ function bindEvents() {
     setSignup(!signup)
     status('notice')
   })
+
+  byId('check-admin-registration').addEventListener('click', () => location.reload())
 
   authForm.addEventListener('submit', async (event) => {
     event.preventDefault()
@@ -314,7 +361,7 @@ function bindEvents() {
     status('steps-status')
     try {
       result(await supabase.from('steps').upsert({ user_id: userId, day, step_count: stepCount }, { onConflict: 'user_id,day' }))
-      if (user?.id !== userId || location.hash === '#admin') return
+      if (user?.id !== userId || byId('dashboard').hidden) return
       await render()
       if (dateField.value === day) status('steps-status', '歩数を保存しました。')
     } catch {
@@ -360,8 +407,9 @@ async function changeUser(nextUser) {
   ++screenRequest
   user = nextUser
   isAdmin = false
-  byId('admin-link').hidden = true
   byId('admin').hidden = true
+  byId('admin-denied').hidden = true
+  byId('admin-registration').hidden = true
   byId('dashboard').hidden = true
   status('admin-status')
   status('steps-status')
