@@ -39,6 +39,25 @@ jobs:
             echo "::error title=Supabase の公開キーが未設定です::Settings → Secrets and variables → Actions → Variables で VITE_SUPABASE_PUBLISHABLE_KEY を登録してください。"
             exit 1
           fi
+          node --input-type=module <<'NODE'
+          const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY
+          const endpoint = new URL('/functions/v1/step-accounts', process.env.VITE_SUPABASE_URL)
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'login', userNumber: 2147483647, password: 'deployment-check' }),
+            signal: AbortSignal.timeout(15000),
+          })
+          const body = await response.json().catch(() => null)
+          if (response.status !== 401 || body?.error !== 'invalid_credentials') {
+            const detail = body?.error === 'account_setup_required'
+              ? 'Supabase の SQL Editor でユーザーIDの追加用SQLを実行してください。'
+              : 'Supabase の Edge Functions で step-accounts のデプロイと接続設定を確認してください。'
+            console.error(`::error title=番号ログインの接続確認に失敗しました::HTTP ${response.status}。${detail}`)
+            process.exit(1)
+          }
+          console.log('Supabase の番号ログインに接続できました。')
+          NODE
           npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
