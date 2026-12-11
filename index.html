@@ -134,10 +134,57 @@
           </section>
         </div>
         <section class="card ranking" aria-labelledby="members-title">
-          <h2 id="members-title">参加者のチーム割り当て</h2>
-          <p class="muted">所属を変更すると、過去の記録も変更後のチームに集計されます。</p>
+          <h2 id="members-title">参加者</h2>
+          <p class="muted">名前を押すと歩数記録が開きます。所属を変更すると、過去の記録も変更後のチームに集計されます。</p>
           <div id="members"></div>
         </section>
+      </section>
+
+      <section id="admin-member" hidden aria-labelledby="admin-member-title">
+        <a class="back" href="#admin">← 参加者一覧へ戻る</a>
+        <h1 id="admin-member-title">参加者の記録</h1>
+        <p id="admin-member-status" class="feedback" role="status"></p>
+
+        <section id="admin-member-setup" class="card ranking" hidden aria-labelledby="admin-member-setup-title">
+          <h2 id="admin-member-setup-title">参加者管理の初期設定</h2>
+          <p>Supabase の管理アカウントで設定用SQLを実行し、このページを再読み込みしてください。</p>
+          <a id="admin-member-setup-link" class="back" target="_blank" rel="noopener noreferrer">Supabase で設定用SQLを開く</a>
+          <details class="registration-query">
+            <summary>設定用SQLを表示</summary>
+            <pre id="admin-member-setup-sql"></pre>
+          </details>
+        </section>
+
+        <div id="admin-member-content" hidden>
+          <section class="card ranking" aria-labelledby="admin-member-name">
+            <div class="section-heading">
+              <div>
+                <h2 id="admin-member-name" class="member-name"></h2>
+                <p id="admin-member-account" class="muted"></p>
+              </div>
+              <button id="delete-member" class="danger" type="button" hidden>ユーザーを削除</button>
+            </div>
+          </section>
+
+          <section class="card ranking" aria-labelledby="admin-member-history">
+            <h2 id="admin-member-history">日ごとの歩数</h2>
+            <div class="member-month">
+              <button id="admin-member-previous" type="button">前月</button>
+              <strong id="admin-member-month" aria-live="polite"></strong>
+              <button id="admin-member-next" type="button">次月</button>
+            </div>
+            <dl class="member-statistics">
+              <div><dt>記録した日</dt><dd id="admin-member-days"></dd></div>
+              <div><dt>合計歩数</dt><dd id="admin-member-total"></dd></div>
+              <div><dt>記録日の平均</dt><dd id="admin-member-average"></dd></div>
+            </dl>
+            <p id="admin-member-empty" class="muted" hidden>この月の記録はありません。</p>
+            <table id="admin-member-table" class="step-history" hidden>
+              <thead><tr><th scope="col">日付</th><th scope="col">歩数</th></tr></thead>
+              <tbody id="admin-member-records"></tbody>
+            </table>
+          </section>
+        </div>
       </section>
     </main>
 

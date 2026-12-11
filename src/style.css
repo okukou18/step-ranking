@@ -72,6 +72,7 @@ form { display: grid; gap: 12px; }
 label { display: grid; gap: 5px; font-size: .88rem; font-weight: 650; min-width: 0; }
 input, select { width: 100%; min-width: 0; border: 1px solid #bacbbf; color: inherit; background: #fff; padding: 8px 10px; font-size: 1rem; }
 .primary { color: #fff; background: var(--green); border: 1px solid var(--green); padding: 8px 14px; font-weight: 700; }
+.danger { color: #982124; background: #fff; border: 1px solid #982124; padding: 8px 14px; font-weight: 700; }
 .quiet { border: 0; color: var(--green); background: transparent; padding: 0 5px; }
 .date-bar, .section-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 14px; }
 .date-bar { margin: 16px 0; }
@@ -100,6 +101,16 @@ progress::-moz-progress-bar { background: var(--green); }
 .error { color: #982124; }
 .admin-heading { margin-bottom: 15px; }
 .member { display: grid; align-items: center; grid-template-columns: 1fr minmax(0, 1fr) auto; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+a.member-name { display: flex; align-items: center; min-height: 44px; font-weight: 700; }
+.member-month { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.member-month button { border: 1px solid var(--line); background: #fff; color: var(--green); padding: 0 10px; }
+.member-statistics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 16px 0; }
+.member-statistics div { border-radius: 10px; background: #f4f7f1; padding: 9px; }
+.member-statistics dt { color: var(--muted); font-size: .8rem; }
+.member-statistics dd { margin: 4px 0 0; font-weight: 750; overflow-wrap: anywhere; }
+.step-history { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.step-history th, .step-history td { text-align: left; border-top: 1px solid var(--line); padding: 9px 6px; }
+.step-history th:last-child, .step-history td:last-child { text-align: right; }
 @media (max-width: 570px) {
   .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
   .member { grid-template-columns: minmax(0, 1fr) auto; }
