@@ -95,6 +95,42 @@ function renderRanking(teams, ownTeam) {
   empty.hidden = rows.length > 0
 }
 
+async function loadStepTotals(request, userId, day) {
+  const month = day.slice(0, 7)
+  byId('step-month-label').textContent = month
+    ? monthFormat.format(new Date(day + 'T00:00:00Z')) + 'の合計'
+    : '選択月の合計'
+  byId('step-month-total').textContent = '—'
+  byId('step-cumulative-total').textContent = '—'
+  status('step-totals-status')
+
+  let lastDay
+  let monthTotal = 0
+  let cumulativeTotal = 0
+  try {
+    while (true) {
+      let query = supabase.from('steps').select('day,step_count', { count: 'exact' })
+        .eq('user_id', userId).order('day').limit(500)
+      if (lastDay) query = query.gt('day', lastDay)
+
+      const response = await query
+      if (request !== screenRequest) return
+      const entries = result(response)
+      for (const entry of entries) {
+        cumulativeTotal += entry.step_count
+        if (entry.day.startsWith(month + '-')) monthTotal += entry.step_count
+      }
+      if (!entries.length || entries.length === response.count) break
+      lastDay = entries.at(-1).day
+    }
+
+    byId('step-month-total').textContent = month ? number.format(monthTotal) + ' 歩' : '—'
+    byId('step-cumulative-total').textContent = number.format(cumulativeTotal) + ' 歩'
+  } catch {
+    if (request === screenRequest) status('step-totals-status', '歩数の合計を読み込めませんでした。', true)
+  }
+}
+
 async function loadDashboard(request) {
   updateDateButtons()
   loadedDay = null
@@ -106,13 +142,16 @@ async function loadDashboard(request) {
   byId('ranking-list').replaceChildren()
   byId('ranking-empty').hidden = true
   const day = dateField.value
+  const validDay = dateField.validity.valid
+  const userId = user.id
+  void loadStepTotals(request, userId, validDay ? day : '')
   byId('ranking-date').textContent = day
-  if (!dateField.validity.valid) return
+  if (!validDay) return
 
   const [profile, settings, entry, teams] = (await Promise.all([
-    supabase.from('profiles').select('display_name,team_id,user_number').eq('id', user.id).single(),
+    supabase.from('profiles').select('display_name,team_id,user_number').eq('id', userId).single(),
     supabase.from('settings').select('daily_goal').eq('id', true).single(),
-    supabase.from('steps').select('step_count').eq('user_id', user.id).eq('day', day).maybeSingle(),
+    supabase.from('steps').select('step_count').eq('user_id', userId).eq('day', day).maybeSingle(),
     supabase.rpc('team_ranking', { selected_day: day }),
   ])).map(result)
   if (request !== screenRequest) return

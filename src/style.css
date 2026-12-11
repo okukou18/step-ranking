@@ -104,10 +104,11 @@ progress::-moz-progress-bar { background: var(--green); }
 a.member-name { display: flex; align-items: center; min-height: 44px; font-weight: 700; }
 .member-month { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
 .member-month button { border: 1px solid var(--line); background: #fff; color: var(--green); padding: 0 10px; }
-.member-statistics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 16px 0; }
-.member-statistics div { border-radius: 10px; background: #f4f7f1; padding: 9px; }
-.member-statistics dt { color: var(--muted); font-size: .8rem; }
-.member-statistics dd { margin: 4px 0 0; font-weight: 750; overflow-wrap: anywhere; }
+.step-statistics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 16px 0; }
+.step-statistics div { border-radius: 10px; background: #f4f7f1; padding: 9px; }
+.step-statistics dt { color: var(--muted); font-size: .8rem; }
+.step-statistics dd { margin: 4px 0 0; font-weight: 750; overflow-wrap: anywhere; }
+.step-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 0; }
 .step-history { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .step-history th, .step-history td { text-align: left; border-top: 1px solid var(--line); padding: 9px 6px; }
 .step-history th:last-child, .step-history td:last-child { text-align: right; }

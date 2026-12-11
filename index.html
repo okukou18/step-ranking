@@ -60,6 +60,11 @@
             </div>
             <progress id="progress" max="100" value="0" aria-labelledby="progress-title"></progress>
             <p id="step-summary" class="muted"></p>
+            <dl class="step-statistics step-totals" aria-label="自分の歩数合計">
+              <div><dt id="step-month-label">選択月の合計</dt><dd id="step-month-total">—</dd></div>
+              <div><dt>累計歩数</dt><dd id="step-cumulative-total">—</dd></div>
+            </dl>
+            <p id="step-totals-status" class="feedback" role="status"></p>
           </section>
           <section class="card" aria-labelledby="record-title">
             <h2 id="record-title">歩数を記録</h2>
@@ -173,7 +178,7 @@
               <strong id="admin-member-month" aria-live="polite"></strong>
               <button id="admin-member-next" type="button">次月</button>
             </div>
-            <dl class="member-statistics">
+            <dl class="step-statistics">
               <div><dt>記録した日</dt><dd id="admin-member-days"></dd></div>
               <div><dt>合計歩数</dt><dd id="admin-member-total"></dd></div>
               <div><dt>記録日の平均</dt><dd id="admin-member-average"></dd></div>
