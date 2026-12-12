@@ -112,8 +112,46 @@ a.member-name { display: flex; align-items: center; min-height: 44px; font-weigh
 .step-history { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .step-history th, .step-history td { text-align: left; border-top: 1px solid var(--line); padding: 9px 6px; }
 .step-history th:last-child, .step-history td:last-child { text-align: right; }
+.chart-summary, .chart-legend { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; }
+.chart-summary strong { font-size: 1.1rem; color: var(--green); }
+.step-plot {
+  position: relative;
+  display: flex;
+  gap: clamp(1px, .4vw, 4px);
+  height: clamp(138px, 22vw, 195px);
+  margin: 22px 8px 32px 4.3em;
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), #e6eee7 calc(25% - 1px) 25%);
+  border-bottom: 1px solid #bacbbf;
+}
+.step-plot::before { content: attr(data-top); position: absolute; right: calc(100% + 6px); top: -.7em; }
+.step-plot::after { content: ''; position: absolute; inset: auto 0 var(--goal-height); border-top: 2px dashed #9a571c; pointer-events: none; }
+.step-column { flex: 1; position: relative; display: flex; align-items: end; }
+.step-column:first-child::before { content: '0'; position: absolute; right: calc(100% + 6px); bottom: -.55em; }
+.step-bar { width: 100%; min-height: 3px; border-radius: 4px 4px 0 0; background: #9abaaa; }
+.step-bar.achieved { background: var(--green); }
+.step-tick { position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); }
+.chart-legend { margin-bottom: 12px; font-size: .8rem; }
+.chart-legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
+.legend-hit::before { background: var(--green); }
+.legend-miss::before { background: #9abaaa; }
+.chart-legend .legend-goal::before { width: 18px; height: 0; border-top: 2px dashed #9a571c; vertical-align: middle; }
+#my-history summary { color: var(--green); font-size: .9rem; cursor: pointer; padding: 12px 0; }
+.visit-note { margin-top: 14px; }
+#export-form { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: end; margin-top: 14px; }
+#visit-panel { margin-top: 14px; padding: 12px; border-radius: 10px; background: #f4f7f1; }
+#visit-panel label { white-space: nowrap; }
+#visit-panel .muted { margin-top: 8px; font-size: .8rem; }
+.member-identity { min-width: 0; }
+.member-visit { display: flex; gap: 4px 12px; flex-wrap: wrap; color: var(--muted); font-size: .82rem; }
+.member-visit .visited { color: var(--green); font-weight: 750; }
 @media (max-width: 570px) {
   .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
   .member { grid-template-columns: minmax(0, 1fr) auto; }
-  .member-name { grid-column: 1 / -1; }
+  .member-name, .member-identity { grid-column: 1 / -1; }
+  #export-form { grid-template-columns: minmax(0, 1fr); }
+  #visit-panel label { display: grid; width: 100%; }
+  #visit-status:not(:empty) { margin: 0; }
 }

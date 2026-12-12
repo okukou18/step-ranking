@@ -1,6 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 import './style.css'
+import { dailyRate, renderStepHistory } from './step-chart.js'
 import participantManagementSql from '../supabase/migrations/20261211000100_admin_participants.sql?raw'
+import reportSql from '../supabase/migrations/20261213000100_step_reports.sql?raw'
 
 const byId = (id) => document.getElementById(id)
 const number = new Intl.NumberFormat('ja-JP')
@@ -28,6 +30,9 @@ let loadedDay = null
 let memberMonth = null
 let viewedMember = null
 let deletingMember = false
+let visit
+let visitRequest = 0
+let exportingSteps = false
 
 function status(id, message = '', error = false) {
   const node = byId(id)
@@ -105,7 +110,7 @@ async function loadStepTotals(request, userId, day) {
   status('step-totals-status')
 
   let lastDay
-  let monthTotal = 0
+  const monthRecords = []
   let cumulativeTotal = 0
   try {
     while (true) {
@@ -118,14 +123,16 @@ async function loadStepTotals(request, userId, day) {
       const entries = result(response)
       for (const entry of entries) {
         cumulativeTotal += entry.step_count
-        if (entry.day.startsWith(month + '-')) monthTotal += entry.step_count
+        if (entry.day.startsWith(month + '-')) monthRecords.push(entry)
       }
       if (!entries.length || entries.length === response.count) break
       lastDay = entries.at(-1).day
     }
 
+    const monthTotal = monthRecords.reduce((sum, entry) => sum + entry.step_count, 0)
     byId('step-month-total').textContent = month ? number.format(monthTotal) + ' 歩' : '—'
     byId('step-cumulative-total').textContent = number.format(cumulativeTotal) + ' 歩'
+    return monthRecords
   } catch {
     if (request === screenRequest) status('step-totals-status', '歩数の合計を読み込めませんでした。', true)
   }
@@ -144,7 +151,8 @@ async function loadDashboard(request) {
   const day = dateField.value
   const validDay = dateField.validity.valid
   const userId = user.id
-  void loadStepTotals(request, userId, validDay ? day : '')
+  byId('my-trend').hidden = true
+  const totals = loadStepTotals(request, userId, validDay ? day : '')
   byId('ranking-date').textContent = day
   if (!validDay) return
 
@@ -160,7 +168,7 @@ async function loadDashboard(request) {
   byId('account-number').textContent = 'ユーザーID ' + profile.user_number
   const ownTeam = teams.find((team) => team.team_id === profile.team_id)
   byId('my-team').textContent = ownTeam ? ownTeam.team_name + ' · ' + ownTeam.team_rank + '位' : 'チーム未所属'
-  const percentage = Math.floor((entry?.step_count ?? 0) / settings.daily_goal * 100)
+  const percentage = dailyRate(entry?.step_count ?? 0, settings.daily_goal)
   byId('percent').textContent = entry ? number.format(percentage) : '—'
   byId('progress').value = Math.min(100, percentage)
   byId('goal-label').textContent = '目標 ' + number.format(settings.daily_goal) + ' 歩'
@@ -169,6 +177,15 @@ async function loadDashboard(request) {
   loadedDay = day
   updateStepsForm()
   renderRanking(teams, profile.team_id)
+
+  // The chart can finish loading after the daily form is ready for another edit.
+  void totals.then(records => {
+    if (request !== screenRequest || !records) return
+    byId('trend-month').textContent = monthFormat.format(new Date(day + 'T00:00:00Z'))
+    renderStepHistory(byId('my-step-chart'), byId('my-step-records'), records, settings.daily_goal)
+    byId('my-history').hidden = !records.length
+    byId('my-trend').hidden = false
+  })
 }
 
 async function adminAction(form, action, message, refresh = false) {
@@ -196,6 +213,10 @@ function renderMember(profile, teams) {
   form.className = 'member'
   const name = rowText('a', profile.display_name + ' · ユーザーID ' + profile.user_number, 'member-name')
   name.href = adminMemberPath + profile.user_number
+  const identity = rowText('div', '', 'member-identity')
+  const visitInfo = rowText('div', '', 'member-visit')
+  visitInfo.dataset.visitNumber = profile.user_number
+  identity.append(name, visitInfo)
   const select = document.createElement('select')
   select.setAttribute('aria-label', profile.display_name + ' のチーム')
   select.add(new Option('未所属', ''))
@@ -203,7 +224,7 @@ function renderMember(profile, teams) {
   select.value = profile.team_id ?? ''
   const button = rowText('button', '保存', 'primary')
   button.type = 'submit'
-  form.append(name, select, button)
+  form.append(identity, select, button)
   form.addEventListener('submit', (event) => {
     event.preventDefault()
     const teamId = select.value ? Number(select.value) : null
@@ -212,31 +233,180 @@ function renderMember(profile, teams) {
   return form
 }
 
+function recordVisit() {
+  if (!user || document.hidden) return
+  const key = user.id + '/' + today()
+  if (visit?.key === key) return visit.pending
+  // Visit tracking must never prevent sign-in or step entry, including before setup.
+  const pending = supabase.rpc('record_step_visit').then(({ error }) => {
+    if (error && visit?.pending === pending) visit = null
+    return error
+  })
+  visit = { key, pending }
+  return pending
+}
+
+function showReportSetup() {
+  const link = byId('report-setup-link')
+  const editorUrl = supabaseSqlEditorUrl(reportSql)
+  link.hidden = !editorUrl
+  if (editorUrl) link.href = editorUrl
+  byId('report-setup-sql').textContent = reportSql
+  byId('report-setup').hidden = false
+  byId('step-export').hidden = true
+  byId('visit-panel').hidden = true
+}
+
+// Both sides of the visit list can exceed the Data API's per-request row limit.
+async function loadParticipantRows(makeQuery, current) {
+  const rows = []
+  while (current()) {
+    const last = rows.at(-1)?.user_number
+    const query = makeQuery().order('user_number').limit(500)
+    if (last) query.gt('user_number', last)
+    const response = await query
+    const page = result(response)
+    if (!page.length) break
+    if (last && page[0].user_number <= last) throw new Error('Participant page did not advance')
+    rows.push(...page)
+    if (page.length === response.count) break
+  }
+  return rows
+}
+
+async function loadVisits() {
+  if (!isAdmin || location.hash !== '#admin') return
+  const request = screenRequest
+  const sequence = ++visitRequest
+  const current = () => request === screenRequest && sequence === visitRequest
+  const date = byId('visit-date')
+  const labels = byId('members').querySelectorAll('[data-visit-number]')
+  for (const label of labels) label.replaceChildren()
+  date.max = today()
+  if (!date.validity.valid) {
+    status('visit-status', '今日までの日付を選んでください。', true)
+    return
+  }
+  const day = date.value
+  status('visit-status', '訪問記録を確認中…')
+  try {
+    const visitError = await recordVisit()
+    if (!current()) return
+    if (visitError?.code === 'PGRST202') return showReportSetup()
+    const rows = await loadParticipantRows(
+      () => supabase.rpc('get_step_visits', { selected_day: day }, { count: 'exact' }), current,
+    )
+    if (!current()) return
+    const visits = new Map(rows.map(row => [row.user_number, row]))
+    let count = 0
+    for (const label of labels) {
+      const info = visits.get(Number(label.dataset.visitNumber))
+      if (info?.visited) count++
+      label.append(rowText('span', info?.visited ? '訪問あり' : '訪問記録なし', info?.visited ? 'visited' : ''))
+      if (info) label.append(rowText('span', '最終訪問 ' + info.last_visit))
+    }
+    status('visit-status', number.format(labels.length) + '人中 ' + number.format(count) + '人が訪問')
+  } catch (error) {
+    if (!current()) return
+    if (error.code === 'PGRST202') return showReportSetup()
+    status('visit-status', '訪問記録を読み込めませんでした。再読み込みしてください。', true)
+  }
+}
+
+async function exportSteps(event) {
+  event.preventDefault()
+  const form = event.currentTarget
+  if (!isAdmin || location.hash !== '#admin' || exportingSteps || !form.reportValidity()) return
+  const start = form.elements.start.value
+  const end = form.elements.end.value
+  if (start && start > end) {
+    status('export-status', '終了日は開始日以降を選んでください。', true)
+    return
+  }
+  const request = screenRequest
+  exportingSteps = true
+  for (const element of form.elements) element.disabled = true
+  status('export-status', '歩数データを取得中…')
+  try {
+    const records = []
+    while (true) {
+      const last = records.at(-1)
+      const response = await supabase.rpc('get_step_export', {
+        start_day: start || null, end_day: end,
+        after_user: last?.user_number ?? null, after_day: last?.day ?? null,
+      }).order('user_number').order('day')
+      if (request !== screenRequest) return
+      const page = result(response)
+      if (!page.length) break
+      if (last && (page[0].user_number < last.user_number ||
+        (page[0].user_number === last.user_number && page[0].day <= last.day))) {
+        throw new Error('Export page did not advance')
+      }
+      records.push(...page)
+      if (records.length > 1_048_575) {
+        status('export-status', 'Excelの行数の上限を超えました。期間を短くしてください。', true)
+        return
+      }
+    }
+    if (!records.length) {
+      status('export-status', '指定した期間に歩数の記録はありません。')
+      return
+    }
+    status('export-status', 'Excelファイルを作成中…')
+    const { stepWorkbook } = await import('./step-export.js')
+    const blob = await stepWorkbook(records)
+    if (request !== screenRequest) return
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = '歩数_' + (start || '最初') + '_' + end + '.xlsx'
+    document.body.append(link)
+    link.click()
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+    status('export-status', number.format(records.length) + '件を出力しました。')
+  } catch (error) {
+    if (request !== screenRequest) return
+    if (error.code === 'PGRST202') return showReportSetup()
+    status('export-status', 'Excelファイルを作成できませんでした。再度お試しください。', true)
+  } finally {
+    exportingSteps = false
+    for (const element of form.elements) element.disabled = false
+  }
+}
+
 async function loadAdmin(request) {
   const members = byId('members')
   members.replaceChildren()
+  byId('report-setup').hidden = true
+  byId('step-export').hidden = false
+  byId('visit-panel').hidden = false
+  status('export-status')
+  status('visit-status')
+  const { start, end } = byId('export-form').elements
+  start.max = end.max = today()
+  if (!end.value) end.value = today()
+  if (!byId('visit-date').value) byId('visit-date').value = today()
   const goalInput = byId('goal-form').elements.goal
   goalInput.form.querySelector('button').disabled = true
-  const [teams, profiles, settings] = (await Promise.all([
-    supabase.from('teams').select('id,name').order('name'),
-    supabase.from('profiles').select('id,display_name,team_id,user_number').order('user_number'),
-    supabase.from('settings').select('daily_goal').eq('id', true).single(),
-  ])).map(result)
+  const [teams, profiles, settings] = await Promise.all([
+    supabase.from('teams').select('id,name').order('name').then(result),
+    loadParticipantRows(
+      () => supabase.from('profiles').select('id,display_name,team_id,user_number', { count: 'exact' }),
+      () => request === screenRequest,
+    ),
+    supabase.from('settings').select('daily_goal').eq('id', true).single().then(result),
+  ])
   if (request !== screenRequest) return
   goalInput.value = settings.daily_goal
   goalInput.form.querySelector('button').disabled = false
   members.replaceChildren(...(profiles.length ? profiles.map((profile) => renderMember(profile, teams)) : [rowText('p', '参加者はまだいません。', 'muted')]))
+  void loadVisits()
 }
 
-function renderAdminMember(participant) {
+function renderAdminMember(participant, goal) {
   const { records, month, earliest_month: earliestMonth } = participant
   const total = records.reduce((sum, entry) => sum + entry.step_count, 0)
   const average = records.length ? number.format(Math.round(total / records.length)) + ' 歩' : '—'
-  const rows = records.map((entry) => {
-    const row = document.createElement('tr')
-    row.append(rowText('td', entry.day), rowText('td', number.format(entry.step_count)))
-    return row
-  })
   const account = ['ユーザーID ' + participant.user_number, participant.team_name ?? 'チーム未所属']
   if (!participant.can_delete) account.push('管理者')
 
@@ -248,9 +418,9 @@ function renderAdminMember(participant) {
   byId('admin-member-days').textContent = number.format(records.length) + ' 日'
   byId('admin-member-total').textContent = number.format(total) + ' 歩'
   byId('admin-member-average').textContent = average
-  byId('admin-member-empty').hidden = rows.length > 0
-  byId('admin-member-table').hidden = rows.length === 0
-  byId('admin-member-records').replaceChildren(...rows)
+  byId('admin-member-table').hidden = records.length === 0
+  byId('admin-rate-label').hidden = !goal
+  renderStepHistory(byId('admin-step-chart'), byId('admin-member-records'), records, goal)
   byId('delete-member').hidden = !participant.can_delete
   byId('delete-member').disabled = deletingMember
   byId('admin-member-content').hidden = false
@@ -270,10 +440,13 @@ async function loadAdminMember(request) {
   }
 
   status('admin-member-status', '記録を読み込み中…')
-  const response = await supabase.rpc('get_step_participant', {
-    target_user_number: userNumber,
-    selected_month: memberMonth,
-  })
+  const [response, settings] = await Promise.all([
+    supabase.rpc('get_step_participant', {
+      target_user_number: userNumber,
+      selected_month: memberMonth,
+    }),
+    supabase.from('settings').select('daily_goal').eq('id', true).single(),
+  ])
   if (request !== screenRequest) return
   status('admin-member-status')
 
@@ -294,7 +467,7 @@ async function loadAdminMember(request) {
   }
   viewedMember = participant
   memberMonth = participant.month
-  renderAdminMember(participant)
+  renderAdminMember(participant, settings.data?.daily_goal)
 }
 
 function moveMemberMonth(offset) {
@@ -460,6 +633,13 @@ async function accountErrorMessage(error) {
 }
 
 function bindEvents() {
+  byId('export-form').addEventListener('submit', exportSteps)
+  byId('visit-date').addEventListener('change', () => void loadVisits())
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !user) return
+    if (isAdmin && location.hash === '#admin') void loadVisits()
+    else void recordVisit()
+  })
   byId('auth-toggle').addEventListener('click', () => {
     setSignup(!signup)
     status('notice')
@@ -583,6 +763,14 @@ async function changeUser(nextUser) {
   const request = ++authRequest
   ++screenRequest
   user = nextUser
+  visit = null
+  byId('members').replaceChildren()
+  byId('visit-date').value = ''
+  byId('export-form').reset()
+  byId('my-history').open = false
+  for (const id of ['my-step-chart', 'my-step-records', 'admin-step-chart', 'admin-member-records']) {
+    byId(id).replaceChildren()
+  }
   isAdmin = false
   memberMonth = null
   viewedMember = null
@@ -600,6 +788,7 @@ async function changeUser(nextUser) {
     return
   }
   byId('auth').hidden = true
+  void recordVisit()
   const { data, error } = await supabase.rpc('is_step_admin')
   if (request !== authRequest) return
   isAdmin = data === true
