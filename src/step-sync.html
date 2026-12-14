@@ -1,0 +1,68 @@
+<!-- 利用者本人が開く設定画面。閉じると発行したキーは画面から消えます。 -->
+<dialog id="sync-dialog" aria-labelledby="sync-title">
+  <header class="section-heading">
+    <h2 id="sync-title">スマホの歩数連携</h2>
+    <button type="button" class="quiet" id="sync-close" aria-label="閉じる" autofocus>×</button>
+  </header>
+  <div class="sync-body">
+    <p>スマホから昨日の合計歩数を取り込めます。手入力した記録はそのまま残り、取り込んだ後も修正できます。</p>
+    <p id="sync-state" class="notice" role="status"></p>
+    <div id="sync-options" hidden>
+      <button id="sync-revoke" class="danger" type="button" hidden>連携を解除</button>
+      <div class="platforms" aria-label="スマホの種類" role="group">
+        <button type="button" id="ios-choice">iPhone</button>
+        <button type="button" id="android-choice">Android</button>
+      </div>
+      <p id="platform-info"></p>
+      <section id="sync-permission">
+        <label class="consent"><input type="checkbox" id="sync-agree">
+          <span>日付と合計歩数をこのサイトに送り、順位の集計と管理者の確認に使うことに同意します。ログアウト後も連携は続きます。期限は180日で、いつでも解除できます。</span>
+        </label>
+        <button type="button" class="primary" id="sync-issue" disabled>連携キーを発行</button>
+      </section>
+      <div id="sync-issued" hidden>
+        <p>この画面を閉じるとキーは再表示できません。ほかの人には渡さず、設定後は別の文字をコピーしておきましょう。</p>
+        <button type="button" class="primary" id="copy-key"></button>
+      </div>
+      <textarea id="sync-value" rows="3" aria-label="コピーする設定" readonly hidden></textarea>
+      <p id="sync-feedback" class="feedback" role="status"></p>
+      <!-- iPhoneはショートカットに日時・歩数の集計と送信を登録します。 -->
+      <section id="ios-guide">
+        <h3>iPhoneでの設定</h3>
+        <ol>
+          <li>「ショートカット」アプリの「＋」で「昨日の歩数を送信」を作成します。以下の操作は日本時間で行います。</li>
+          <li>「ヘルスケアサンプルを検索」を追加。種類は「歩数」、開始日は「昨日」、件数制限はオフ。時計なども使っている場合は重複を避けるため、ソースをこのiPhoneなど1つに絞ります。</li>
+          <li>「もし」でサンプルに値がないときは「このショートカットを停止」。続けて「統計を計算」でサンプルの「値」の合計を求め、「数字を丸める」で整数にします。</li>
+          <li>「日付を調整」で「現在の日付」から1日を引き、「日付をフォーマット」のカスタムに <code>yyyy-MM-dd</code> と入力します。</li>
+          <li>「URLの内容を取得」を追加。送信先を貼り、方法は <b>POST</b>。ヘッダに <code>apikey</code> を追加して公開キーを貼ります。
+            <button type="button" class="copy-field" id="copy-url">送信先をコピー</button>
+            <button type="button" class="copy-field" id="copy-public">公開キーをコピー</button>
+          </li>
+          <li>要求本文は <b>JSON</b>。次の3項目を追加します。値はショートカットの変数から選べます。
+            <dl>
+              <dt>sync_key（テキスト）</dt><dd>上で発行した連携キーを貼り付け</dd>
+              <dt>step_day（テキスト）</dt><dd>フォーマット済みの日付</dd>
+              <dt>step_count（数字）</dt><dd>整数に丸めた歩数</dd>
+            </dl>
+          </li>
+          <li>ロックを解除した状態で一度実行し、歩数の読み出しと送信先への接続を許可。サイトの「昨日」で確認します。</li>
+          <li>「オートメーション」→「＋」→「時刻」→ 毎朝の時刻 →「毎日」→「すぐに実行」を選び、作成したショートカットを指定します。</li>
+        </ol>
+        <p class="muted">ロック中は読み出せない場合があります。その日は解除後に実行してください。複数の機器を使う場合、ヘルスケアの表示と異なることがあります。</p>
+      </section>
+      <!-- Androidはこのサイト専用の連携アプリを使います。 -->
+      <section id="android-guide" hidden>
+        <h3>Androidでの設定</h3>
+        <a class="back" href="./step-sync.apk" download>歩数連携アプリをダウンロード（試用版）</a>
+        <ol>
+          <li>Android 14以降で、普段の歩数アプリから「ヘルスコネクト」に歩数が保存されていることを確認します。</li>
+          <li>上のアプリをインストールします。Google Play外の試用版です。端末で利用できない場合は手入力をお使いください。</li>
+          <li>連携キーを発行し「Android用の設定をコピー」を押します。「歩数連携」アプリに貼り付け、ユーザーIDを確認して連携します。</li>
+          <li>歩数の読み取りを許可し「昨日を送信」を押します。Android 15以降の対応端末では「自動送信を開始」を押し、バックグラウンド読み取りも許可します。</li>
+        </ol>
+        <p class="muted">自動送信は日本時間の朝5時以降です。電池や通信の状態によって遅れる場合があります。</p>
+      </section>
+    </div>
+    <p class="muted">連携をやめるときは、ここで解除してからスマホ側の自動実行と歩数の読み取り許可もオフにしてください。過去の記録は残ります。</p>
+  </div>
+</dialog>

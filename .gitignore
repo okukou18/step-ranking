@@ -6,3 +6,8 @@ dist/
 .env*
 # 記入例のファイルだけはGitHubで共有します。
 !.env.example
+
+# Androidの署名用の秘密鍵はリポジトリの外で保管します。
+*.keystore
+*.p12
+*.jks

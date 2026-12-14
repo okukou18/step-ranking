@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 標準でヘルスコネクトを搭載するAndroid 14以降の専用アプリです。 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.github.okukou18.stepsync" android:versionCode="1" android:versionName="1.0">
+    <uses-sdk android:minSdkVersion="34" android:targetSdkVersion="35"/>
+    <!-- 歩数だけを読みます。自動送信する端末だけ、別途バックグラウンド読み取りに同意します。 -->
+    <uses-permission android:name="android.permission.health.READ_STEPS"/>
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"/>
+    <!-- 通信可能なときに送信し、再起動しても自動送信の予約を維持するための権限です。 -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <application android:allowBackup="false" android:usesCleartextTraffic="false"
+        android:label="歩数連携" android:icon="@drawable/foot" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <!-- ヘルスコネクトの権限画面から、歩数の利用目的を読めるようにします。 -->
+        <activity-alias android:name=".PermissionsUsageActivity" android:exported="true"
+            android:targetActivity=".MainActivity" android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE"/>
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS"/>
+            </intent-filter>
+        </activity-alias>
+        <!-- 自動送信を開始できるのはAndroidの予約管理機能だけです。 -->
+        <service android:name=".SyncJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
+    </application>
+</manifest>

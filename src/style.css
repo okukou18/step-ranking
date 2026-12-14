@@ -1,12 +1,12 @@
 /* 全画面で使う色と文字の設定です。「.」の後はHTMLのclass名、「#」の後はid名を指定します。 */
 :root {
   font-family: system-ui, sans-serif;  /* 端末標準のフォントを使う */
-  color: #182b22;  /* 本文の文字色 */
-  background: #f4f7f1;  /* ページ全体の背景色 */
+  color: #123931;  /* 本文の文字色 */
+  background: #f3f7f5;  /* ページ全体の背景色 */
   font-synthesis: none;
-  --green: #1e5b43;  /* 主なボタンやリンク、目標を達成した日の棒に使う緑 */
+  --green: #086451;  /* 主なボタンやリンク、目標を達成した日の棒に使う緑 */
   --muted: #53645b;  /* 補足説明に使う落ち着いた文字色 */
-  --line: #dbe5dc;  /* 枠線や区切り線の色 */
+  --line: #dae7e2;  /* 枠線や区切り線の色 */
 }
 * { box-sizing: border-box; }  /* 横幅に余白と枠線を含める */
 [hidden] { display: none !important; }  /* main.jsが隠した部分を画面に出さない */
@@ -31,7 +31,6 @@ button:disabled { cursor: default; opacity: .55; }  /* 操作できないボタ�
 }
 /* サイト名、矢印マーク、メニューの順に見た目を指定します。 */
 .brand { display: flex; align-items: center; gap: 9px; color: inherit; text-decoration: none; font-weight: 800; }
-.brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: #d8efaa; font-size: 22px; }
 nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .85rem; }
 nav a, .back { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; }
 /* 本文の最大幅は960px。スマホでは左右に16pxずつ余白を確保 */
@@ -53,19 +52,10 @@ main { width: min(960px, calc(100% - 32px)); margin: 24px auto 48px; }
   background: #e6f0e7;
   font-size: .9rem;
 }
-.hero {  /* 表示名・ユーザーID・所属が載る緑の枠 */
-  padding: clamp(22px, 5vw, 46px);  /* 画面幅に応じて内側の余白を22〜46pxに調整 */
-  border-radius: 22px;  /* 四隅の丸み */
-  color: #fff;  /* 枠の中の文字は白 */
-  /* 右下を少し明るくした緑の背景 */
-  background: radial-gradient(ellipse at bottom right, #397354, transparent 65%), #174633;
-}
 h1, h2, p { margin: 0; }
 h1 { font-size: clamp(1.65rem, 5vw, 2.65rem); line-height: 1.25; }  /* 大見出しの文字サイズを画面幅に合わせる */
 h2 { font-size: 1.15rem; margin-bottom: 12px; }
 /* 表示名が長い場合は途中で折り返す */
-.greeting { color: #d9efaf; font-weight: 700; margin-bottom: 8px; overflow-wrap: anywhere; }
-.team-line { margin-top: 10px; overflow-wrap: anywhere; }
 /* 入力欄や順位表などを囲む白い枠の共通設定 */
 .card { border: 1px solid var(--line); border-radius: 18px; padding: clamp(17px, 3vw, 25px); background: #fff; min-width: 0; }
 .auth { max-width: 470px; margin: 42px auto; }  /* ログインや管理者登録の枠を中央に配置 */
@@ -77,7 +67,7 @@ h2 { font-size: 1.15rem; margin-bottom: 12px; }
 .registration-steps li + li { margin-top: 6px; }
 .registration-query { margin-top: 14px; font-size: .9rem; }
 /* SQLが長くても画面の幅に合わせて折り返す */
-.registration-query pre { padding: 10px; background: #f4f7f1; white-space: pre-wrap; overflow-wrap: anywhere; }
+.registration-query pre { padding: 10px; background: #f3f7f5; white-space: pre-wrap; overflow-wrap: anywhere; }
 form { display: grid; gap: 12px; }  /* 入力欄の間隔 */
 label { display: grid; gap: 5px; font-size: .88rem; font-weight: 650; min-width: 0; }
 /* 入力欄と選択欄は、置かれた場所の横幅いっぱいに広げます。 */
@@ -98,13 +88,6 @@ input, select { width: 100%; min-width: 0; border: 1px solid #bacbbf; color: inh
 .date-label { display: flex; align-items: center; gap: 8px; }
 /* 広い画面では目標達成度と歩数入力を2列に配置します。スマホ用の指定はファイル末尾にあります。 */
 .dashboard-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.progress-summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; }
-.progress-summary strong { font-size: clamp(2rem, 8vw, 3rem); line-height: 1.2; }  /* 1日の達成率を大きく表示 */
-/* 目標達成度の棒。下の3行でブラウザごとに背景と達成部分の色を指定します。 */
-progress { width: 100%; height: 12px; border: 0; border-radius: 10px; overflow: hidden; background: #e7eee7; color: var(--green); margin: 12px 0 8px; }
-progress::-webkit-progress-bar { background: #e7eee7; }
-progress::-webkit-progress-value { background: var(--green); }
-progress::-moz-progress-bar { background: var(--green); }
 .ranking { margin-top: 14px; }  /* 各欄の上の間隔 */
 /* 順位はデータから表示するので、一覧の自動番号は非表示にします。 */
 .ranking-list { list-style: none; padding: 0; margin: 12px 0 0; }
@@ -128,7 +111,7 @@ a.member-name { display: flex; align-items: center; min-height: 44px; font-weigh
 .member-month button { border: 1px solid var(--line); background: #fff; color: var(--green); padding: 0 10px; }
 /* 管理画面の記録日数・合計・平均は3列 */
 .step-statistics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 16px 0; }
-.step-statistics div { border-radius: 10px; background: #f4f7f1; padding: 9px; }
+.step-statistics div { border-radius: 10px; background: #f3f7f5; padding: 9px; }
 .step-statistics dt { color: var(--muted); font-size: .8rem; }  /* 項目名は小さく */
 /* 歩数などの値を太字で表示 */
 .step-statistics dd { margin: 4px 0 0; font-weight: 750; overflow-wrap: anywhere; }
@@ -178,7 +161,7 @@ a.member-name { display: flex; align-items: center; min-height: 44px; font-weigh
 /* 出力期間の開始日、終了日、Excel出力ボタンを並べる */
 #export-form { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: end; margin-top: 14px; }
 /* 訪問状況を確認する欄の背景と余白 */
-#visit-panel { margin-top: 14px; padding: 12px; border-radius: 10px; background: #f4f7f1; }
+#visit-panel { margin-top: 14px; padding: 12px; border-radius: 10px; background: #f3f7f5; }
 #visit-panel label { white-space: nowrap; }
 #visit-panel .muted { margin-top: 8px; font-size: .8rem; }
 .member-identity { min-width: 0; }
@@ -194,3 +177,168 @@ a.member-name { display: flex; align-items: center; min-height: 44px; font-weigh
   #visit-panel label { display: grid; width: 100%; }  /* 訪問の確認日は見出しの下に入力欄を置く */
   #visit-status:not(:empty) { margin: 0; }
 }
+
+/* ここからはスマホ・パソコンに共通の部品。絵の横に文字も添えます。 */
+body { line-height: 1.55; }
+button, a, summary { touch-action: manipulation; }
+button { transition: background-color .15s; }
+button:active:not(:disabled) { filter: brightness(.92); }
+input:focus, select:focus { outline: 2px solid #098268; outline-offset: 1px; }
+input::placeholder { color: #788c84; font-weight: 400; }
+.icon { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+.brand { font-size: 1.08rem; letter-spacing: .02em; }
+.card { box-shadow: 0 3px 9px #13453505; }
+#logout { border: 1px solid var(--line); padding: 0 12px; }
+h2:has(.icon), .entry-card button.open-sync { display: flex; gap: 8px; align-items: center; }
+h2 .icon { color: var(--green); }
+.section-heading h2 { margin: 0; }
+.section-heading + .muted, #my-step-chart, #admin-step-chart { margin-top: 10px; }
+
+/* ログイン画面。横に余裕があるときは左に散歩道、右に入力欄を置きます。 */
+#auth { max-width: 894px; display: grid; grid-template-columns: 1fr 1.08fr; padding: 0; overflow: hidden; border-radius: 26px; box-shadow: 0 12px 42px #174a3810; margin-block: clamp(30px, 8vh, 104px) 24px; }
+.welcome { position: relative; background: linear-gradient(#d1f3e9, #effbe1); }
+.welcome p { position: relative; z-index: 1; color: #085543; padding: 12% 10%; font-weight: 850; font-size: clamp(1.75rem, 3.45vw, 2.25rem); letter-spacing: .04em; line-height: 1.5; }
+.welcome img { position: absolute; width: 100%; bottom: 0; right: 0; }
+.login-panel { padding: clamp(26px, 5vw, 48px); }
+.login-panel h1 { font-size: 1.65rem; }
+#auth-form { gap: 16px; }
+#auth-form label { font-weight: 700; }
+#auth-form input { min-height: 50px; border-radius: 12px; }
+#auth-form .input-box input { padding-left: 44px; }
+#auth-form #password { padding-right: 50px; }
+.input-box { position: relative; }
+.input-box > .icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.password-row label { margin-bottom: 5px; }
+#show-password { display: grid; place-items: center; position: absolute; right: 3px; top: 3px; width: 44px; }
+#show-password[aria-pressed=true] { background: #d8f5e8; }
+#auth-submit, #auth-toggle { width: 100%; min-height: 50px; border-radius: 12px; }
+#auth-submit { margin-top: 4px; }
+#auth-toggle { border: 1px solid #91b8a9; font-weight: 700; }
+.timer-note { margin-top: 16px; text-align: center; font-size: .79rem; color: var(--muted); }
+
+/* 利用者の名前、チーム名、日付。名前やチーム名が長ければ折り返します。 */
+.account-row, .team-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; overflow-wrap: anywhere; }
+#greeting { font-size: 1.24rem; font-weight: 800; }
+#account-number { font-size: .82rem; }
+.team-link { max-width: 53%; border: 1px solid #c6e1d5; color: var(--green); background: #e5f4eb; padding: 7px 12px; border-radius: 14px; font-size: .88rem; font-weight: 700; }
+.date-shortcuts { gap: 2px; border-radius: 13px; background: #e1ebe6; padding: 3px; }
+.date-shortcuts button { padding: 0 21px; background: transparent; border: 0; }
+.date-shortcuts [aria-pressed=true] { background: white; color: var(--green); box-shadow: 0 1px 4px #1646391a; }
+#date { min-height: 48px; border-color: var(--line); font-weight: 600; }
+#mobile-nav { display: none; }
+
+/* 毎日の歩数は大きく、目標達成度は円と数字の両方で表示します。 */
+.goal-card { background: linear-gradient(115deg, #075744, #096954); color: #fff; border: none; }
+.goal-body { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.goal-body h2 { font-size: .94rem; margin-bottom: 0; }
+.day-count { font-size: 1.08rem; font-weight: 650; margin-block: 4px; }
+#day-total { font-size: clamp(2.2rem, 6vw, 3.3rem); letter-spacing: -.035em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+#day-total.compact { font-size: clamp(1.35rem, 4.8vw, 2rem); }
+#goal-label, .step-totals dt { color: #ceebe0; font-size: .85rem; }
+#goal-ring { flex: none; padding: 10px; border-radius: 50%; background: conic-gradient(#cfef83 var(--filled, 0%), #ffffff30 0); }
+#goal-ring > div { border-radius: 50%; background: #08624f; width: clamp(88px, 23vw, 106px); aspect-ratio: 1; display: grid; place-content: center; text-align: center; }
+#progress-title { font-size: .75rem; color: #d7f1e4; }
+#percent { font-size: 1.62rem; font-weight: 800; line-height: 1.25; }
+#goal-ring.long-number #percent { font-size: .9rem; display: block; overflow-wrap: anywhere; max-width: 82px; }
+.goal-card .feedback { color: #fff; }
+.step-totals { border-top: 1px solid #ffffff42; padding-top: 14px; gap: 0; }
+.step-totals div { background: none; padding: 0; }
+.step-totals div + div { padding-left: 18px; border-left: 1px solid #ffffff42; border-radius: 0; }
+.step-totals dd { font-size: 1.16rem; margin-top: 1px; }
+.entry-card { display: flex; flex-direction: column; justify-content: center; }
+#steps-form { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+#steps-form input { font-size: 1.2rem; }
+#steps-form input, #steps-form button { min-height: 51px; }
+.entry-card button.open-sync { border-top: 1px solid var(--line); padding: 13px 0 0; margin-top: 16px; border-radius: 0; font-size: .9rem; font-weight: 650; }
+.open-sync span { margin-left: auto; font-size: 1.35rem; }
+#my-trend, #teams { scroll-margin-top: 14px; }
+.ranking-list li { padding: 14px 8px; }
+.ranking-list .rank { border-radius: 10px; text-align: center; padding: 5px; background: #f3f7f5; font-size: .86rem; }
+.ranking-list li:first-child .rank { background: #fff0bd; color: #805115; }
+.ranking-list li.mine { background: #e6f5ee; }
+.ranking-list strong { overflow-wrap: anywhere; max-width: 32vw; }
+#idle-warning { position: fixed; z-index: 5; bottom: calc(80px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: min(420px, 95%); text-align: center; color: white; background: #16362f; border-radius: 14px; padding: 12px; box-shadow: 0 5px 30px #0003; }
+
+/* 連携の設定を最前面に開き、手順を読みながらキーをコピーできるようにします。 */
+body:has(dialog[open]) { overflow: hidden; }
+#sync-dialog { color: inherit; border: none; padding: 0; border-radius: 22px; width: min(560px, 95%); max-height: 90dvh; overscroll-behavior: contain; }
+#sync-dialog::backdrop { background: #0a281f7a; }
+#sync-dialog header { position: sticky; top: 0; background: white; padding: 9px 14px 9px 20px; border-bottom: 1px solid var(--line); }
+#sync-close { font-size: 1.6rem; width: 44px; }
+.sync-body { padding: 18px 20px; font-size: .93rem; overflow-wrap: anywhere; }
+.sync-body p, .sync-body li, .sync-body h3 { margin-bottom: 12px; }
+.sync-body section { margin: 16px 0; }
+.sync-body ol { padding-left: 1.25rem; }
+.sync-body dt { font-weight: bold; }
+.sync-body dd { margin: 0 0 6px; }
+.sync-body button, .sync-body textarea { width: 100%; }
+.sync-body textarea { margin-top: 10px; font-size: 16px; }
+.platforms { display: flex; gap: 8px; margin-block: 16px; }
+.platforms button, .copy-field { border: 1px solid var(--line); color: var(--green); background: white; font-weight: bold; }
+.copy-field { margin-top: 6px; }
+.platforms [aria-pressed=true] { background: #e1f4e9; border-color: var(--green); }
+.consent { grid-template-columns: auto 1fr; gap: 10px; margin-bottom: 14px; align-items: start; }
+.consent input { margin: 2px 0; width: 22px; min-height: 22px; accent-color: var(--green); }
+
+/* スマホでは小さな風景を上に、ログイン欄を下に並べます。 */
+@media (max-width: 720px) {
+  .header { min-height: 59px; gap: 3px 8px; padding: 6px 14px; }
+  .brand { gap: 6px; font-size: 1rem; }
+  .brand img { width: 31px; height: 31px; }
+  #main-menu { gap: 5px; font-size: .82rem; }
+  #logout { padding-inline: 7px; }
+  main, .footer { width: calc(100% - 28px); }
+  main { margin: 16px auto 26px; }
+  #auth { grid-template-columns: minmax(0, 1fr); margin: 0 auto; max-width: 460px; border-radius: 20px; }
+  .login-panel { padding: 19px 21px 21px; }
+  .login-panel h1 { font-size: 1.38rem; margin-bottom: 5px; }
+  .welcome { height: clamp(116px, 36vw, 162px); }
+  .welcome p { padding: 7% 6%; font-size: clamp(1.05rem, 5.15vw, 1.45rem); }
+  .welcome img { width: 60%; mask-image: linear-gradient(to right, transparent, #000 28%); }
+  #auth-form { margin-top: 15px; gap: 12px; }
+  #auth-help { font-size: .86rem; }
+  .timer-note { margin-top: 11px; font-size: .76rem; }
+  .dashboard-grid, #export-form { grid-template-columns: minmax(0, 1fr); }
+  .date-bar { gap: 6px; margin: 12px 0; }
+  .date-shortcuts button { padding: 0 14px; }
+  .date-bar label { flex: 1; max-width: 190px; }
+  #date { padding: 5px; text-align: center; }
+  .goal-card { padding: 20px; }
+  #day-total { font-size: clamp(2rem, 11vw, 3rem); }
+  .step-totals dd { font-size: 1.06rem; }
+  .entry-card { padding-bottom: 12px; }
+  .entry-card button.open-sync { margin-top: 11px; padding-top: 8px; }
+  .ranking-list li { padding: 12px 4px; gap: 7px; }
+  .team-name { font-size: .95rem; }
+  .team-detail { font-size: .74rem; }
+  .team-link { padding: 6px 10px; }
+  .admin-heading h1 { font-size: 1.44rem; }
+  .has-tabs { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  /* スマホ下部の操作バーに重ならない位置に移動ボタンを固定します。 */
+  #mobile-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); position: fixed; z-index: 3; bottom: 0; left: 0; right: 0; gap: 0; background: #fff; border-top: 1px solid var(--line); padding: 5px 8px calc(5px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 16px #00352208; }
+  #mobile-nav button { display: grid; gap: 2px; place-items: center; min-height: 54px; color: var(--muted); background: transparent; border: 0; font-size: .76rem; font-weight: 650; padding: 4px 0; }
+  #mobile-nav [aria-current=location] { color: var(--green); background: #e6f4ed; }
+  html { scroll-padding-bottom: 84px; }
+}
+@media (max-width: 365px) {
+  /* 小さいスマホでも日付と歩数の入力欄を確保します。 */
+  .date-shortcuts button { padding: 0 9px; }
+  .goal-card { padding: 15px; }
+  #goal-ring { padding: 7px; }
+  #goal-ring > div { width: 83px; }
+  #steps-form button { padding-inline: 9px; }
+  .login-panel { padding: 17px 16px; }
+  #day-total.compact { font-size: 1.16rem; }
+  #main-menu { margin-left: auto; }
+  #greeting { font-size: 1.05rem; }
+  .team-link { font-size: .8rem; gap: 4px; }
+}
+
+/* 管理画面の入口から、目的の欄へ直接移動するボタンです。 */
+#sync-setup { border-color: #94bea9; margin-bottom: 14px; }
+#sync-setup .back { margin-top: 10px; padding: 10px 14px; background: var(--green); color: white; font-weight: 700; border-radius: 10px; text-decoration: none; }
+#sync-setup summary { padding: 8px 0; cursor: pointer; }
+.admin-jumps { display: flex; gap: 5px; margin-bottom: 14px; }
+.admin-jumps button { flex: 1; padding: 4px; white-space: nowrap; color: var(--green); font-weight: 700; border: 1px solid var(--line); background: #fff; }
+#admin h2 { scroll-margin-top: 25px; }

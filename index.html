@@ -2,15 +2,26 @@
 <html lang="ja">  <!-- ページの言語を日本語にする -->
   <head>
     <meta charset="UTF-8">  <!-- 日本語を正しく表示する文字設定 -->
-    <meta name="viewport" content="width=device-width, initial-scale=1">  <!-- スマホの画面幅に合わせる -->
-    <meta name="theme-color" content="#f4f7f1">  <!-- 対応ブラウザの上部に使う色 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">  <!-- スマホの画面幅に合わせる -->
+    <meta name="theme-color" content="#f3f7f5">  <!-- 対応ブラウザの上部に使う色 -->
+    <link rel="icon" href="./mark.svg">  <!-- タブに表示する足あと -->
     <title>歩数ランキング</title>  <!-- ブラウザのタブに表示するサイト名 -->
   </head>
   <body>
     <!-- 画面の最上部。idはmain.jsが部品を探す名前、classはstyle.cssで見た目をそろえる名前です。 -->
+    <!-- サイト内で使う小さな絵をまとめて定義します。 -->
+    <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+      <symbol id="person-icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 6 0 0 1 16 0v1"/></symbol>
+      <symbol id="lock-icon" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+      <symbol id="eye-icon" viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12 12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="chart-icon" viewBox="0 0 24 24"><path d="M3 4v17h18M8 16v-4m5 4V5m5 11V9" stroke-width="2.3"/></symbol>
+      <symbol id="edit-icon" viewBox="0 0 24 24"><path d="M13 5H6a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-6M9 15l1-4 9-9 3 3-9 9z"/></symbol>
+      <symbol id="rank-icon" viewBox="0 0 24 24"><path d="M6 3h12v6a6 6 0 0 1-12 0zM6 5H2q0 6 5 6m11-6h4q0 6-5 6m-5 4v5m-5 1h10"/></symbol>
+      <symbol id="sync-icon" viewBox="0 0 24 24"><path d="M3 11a9 9 0 0 1 16-5l2 2m0-5v5h-5m5 5a9 9 0 0 1-16 5l-2-2m0 5v-5h5"/></symbol>
+    </svg>
     <header class="header">
       <!-- サイト名を押すと最初の画面に戻る -->
-      <a class="brand" href="#"><span class="brand-mark" aria-hidden="true">↗</span>歩数ランキング</a>
+      <a class="brand" href="#"><img src="./mark.svg" width="36" height="36" alt="">歩数ランキング</a>
       <nav id="main-menu" aria-label="メインメニュー" hidden>  <!-- hiddenが付いた部分は必要になるまで隠す -->
         <a id="admin-shortcut" href="#admin" hidden>管理画面</a>  <!-- 管理者用の近道 -->
         <button id="logout" class="quiet" type="button">ログアウト</button>
@@ -29,30 +40,44 @@
 
       <!-- ログインと新規登録で共用する画面。ボタンの動きはmain.jsの「bindEvents」で設定します。 -->
       <section id="auth" class="card auth" hidden aria-labelledby="auth-title">
+        <!-- ログイン・登録画面のイラスト -->
+        <div class="welcome" aria-hidden="true">
+          <p>今日の一歩を、<br>チームの力に。</p>
+          <img src="./walk.svg" alt="">
+        </div>
+        <div class="login-panel">
         <h1 id="auth-title">ログイン</h1>
         <p id="auth-help" class="muted">歩数を記録して、チームの順位を確認できます。</p>
         <form id="auth-form">  <!-- 入力した情報をまとめて送る部分 -->
           <!-- 新規登録のときだけ表示名を入力する（最大50文字） -->
           <label id="name-label" hidden>表示名<input name="displayName" maxlength="50" autocomplete="nickname" disabled></label>
           <!-- ログインには発行済みの数字のIDを使う -->
-          <label id="user-number-label">ユーザーID<input name="userNumber" inputmode="numeric" pattern="[1-9][0-9]{0,9}" maxlength="10" autocomplete="username" required></label>
+          <label id="user-number-label">ユーザーID<span class="input-box"><svg class="icon" aria-hidden="true"><use href="#person-icon"/></svg>
+            <input name="userNumber" placeholder="数字で入力" inputmode="numeric" pattern="[1-9][0-9]{0,9}" maxlength="10" autocomplete="username" required></span></label>
           <!-- 入力中のパスワードは伏せて表示 -->
-          <label>パスワード<input name="password" type="password" autocomplete="current-password" required></label>
+          <div class="password-row">
+            <label for="password">パスワード</label>
+            <div class="input-box">
+              <svg class="icon" aria-hidden="true"><use href="#lock-icon"/></svg>
+              <input id="password" name="password" type="password" autocomplete="current-password" placeholder="パスワードを入力" required>
+              <button id="show-password" type="button" class="quiet" aria-label="パスワードを表示" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#eye-icon"/></svg></button>
+            </div>
+          </div>
           <button class="primary" id="auth-submit" type="submit">ログイン</button>
         </form>
         <!-- 登録画面とログイン画面を切り替える -->
         <button id="auth-toggle" class="quiet" type="button">アカウントを作成</button>
+        <p class="timer-note">30分間操作がないと自動でログアウトします。</p>
+        </div>
       </section>
 
       <!-- 利用者のメイン画面。下の空欄にはmain.jsの「loadDashboard」が本人のデータを入れます。 -->
       <section id="dashboard" hidden aria-labelledby="dashboard-title">
-        <div class="hero">
-          <div>
-            <p id="greeting" class="greeting"></p>  <!-- 表示名 -->
-            <h1 id="dashboard-title">歩数ダッシュボード</h1>
-            <p id="account-number" class="team-line"></p>  <!-- ログインに使う番号 -->
-            <p id="my-team" class="team-line"></p>  <!-- 所属と順位 -->
-          </div>
+        <!-- 名前と所属は短くまとめ、歩数をなるべく上に表示します。 -->
+        <h1 class="sr-only" id="dashboard-title">歩数ダッシュボード</h1>
+        <div class="account-row">
+          <div><p id="greeting"></p><p id="account-number" class="muted"></p></div>
+          <button type="button" class="team-link" data-jump="teams"><svg class="icon" aria-hidden="true"><use href="#rank-icon"/></svg><span id="my-team"></span></button>
         </div>
         <div class="date-bar">  <!-- ここで選んだ日が歩数の入力と順位の基準になる -->
           <div class="date-shortcuts">
@@ -60,20 +85,27 @@
             <button id="yesterday" type="button">昨日</button>
           </div>
           <!-- 今日・昨日以外の日も選べるカレンダー -->
-          <label class="date-label">記録日<input id="date" type="date" required></label>
+          <label class="date-label"><span class="sr-only">記録日</span><input id="date" type="date" required></label>
         </div>
         <div class="dashboard-grid">  <!-- 横幅が狭いときは各欄を縦に並べる -->
           <!-- 選択した1日の目標達成度です。月の達成率は下の「歩数の推移と達成率」に表示します。 -->
-          <section class="card" aria-labelledby="progress-title">
-            <h2 id="progress-title">目標達成度</h2>
-            <div class="progress-summary">
-              <!-- 目標を超えたら100％より大きな数値も表示 -->
-              <p><strong id="percent">—</strong><span> %</span></p>
-              <p id="goal-label" class="muted"></p>  <!-- 共通の一日目標 -->
+          <section class="card goal-card" aria-labelledby="progress-title">
+            <div class="goal-body">
+              <div>
+                <h2 id="day-caption">今日の歩数</h2>
+                <p class="day-count"><strong id="day-total">—</strong><span id="day-unit" hidden> 歩</span></p>
+                <p id="goal-label"></p>
+                <p id="step-summary" class="sr-only"></p>
+              </div>
+              <!-- 数値は100%を超えてもそのまま。円は一周で止めます。 -->
+              <div id="goal-ring">
+                <div>
+                  <h2 id="progress-title">目標達成度</h2>
+                  <p><strong id="percent">—</strong> %</p>
+                </div>
+              </div>
+              <progress class="sr-only" id="progress" max="100" value="0" aria-labelledby="progress-title"></progress>
             </div>
-            <!-- 目標までの進み具合を棒で表示 -->
-            <progress id="progress" max="100" value="0" aria-labelledby="progress-title"></progress>
-            <p id="step-summary" class="muted"></p>  <!-- 選択日の記録の有無と歩数 -->
             <!-- 左に選択月の合計、右に全期間の累計を表示します。 -->
             <dl class="step-statistics step-totals" aria-label="自分の歩数合計">
               <div><dt id="step-month-label">選択月の合計</dt><dd id="step-month-total">—</dd></div>
@@ -82,20 +114,21 @@
             <p id="step-totals-status" class="feedback" role="status"></p>
           </section>
           <!-- 歩数の入力と修正に使う欄です。送信後の処理はmain.jsの「stepsForm」を参照します。 -->
-          <section class="card" aria-labelledby="record-title">
-            <h2 id="record-title">歩数を記録</h2>
+          <section class="card entry-card" aria-labelledby="record-title">
+            <h2 id="record-title"><svg class="icon" aria-hidden="true"><use href="#edit-icon"/></svg>歩数を記録</h2>
             <form id="steps-form">
               <!-- 0から100万までの整数を受け付ける。空欄では保存できない -->
-              <label>選択日の歩数<input name="count" type="number" min="0" max="1000000" step="1" inputmode="numeric" placeholder="例 7500" required></label>
+              <label><span class="sr-only">選択日の歩数</span><input name="count" type="number" min="0" max="1000000" step="1" inputmode="numeric" placeholder="例 7500" required></label>
               <button class="primary" type="submit">歩数を保存</button>
             </form>
             <p id="steps-status" class="feedback" role="status"></p>  <!-- 保存できたかどうかをここで通知 -->
+            <button class="open-sync quiet" type="button"><svg class="icon" aria-hidden="true"><use href="#sync-icon"/></svg>スマホの歩数を連携する<span aria-hidden="true">›</span></button>
           </section>
         </div>
         <!-- 選択した月のグラフと日別の表。計算方法はsrc/step-chart.jsにあります。 -->
         <section class="card ranking" id="my-trend" aria-labelledby="trend-title" hidden>
           <div class="section-heading">
-            <h2 id="trend-title">歩数の推移と達成率</h2>
+            <h2 id="trend-title"><svg class="icon" aria-hidden="true"><use href="#chart-icon"/></svg>歩数の推移と達成率</h2>
             <p id="trend-month" class="muted"></p>
           </div>
           <div id="my-step-chart"></div>  <!-- グラフを入れる場所 -->
@@ -108,9 +141,9 @@
           </details>
         </section>
         <!-- チーム順位。データベースで順位を計算し、main.jsの「renderRanking」で一覧を作ります。 -->
-        <section class="card ranking" aria-labelledby="ranking-title">
+        <section class="card ranking" id="teams" aria-labelledby="ranking-title">
           <div class="section-heading">
-            <h2 id="ranking-title">チーム順位</h2>
+            <h2 id="ranking-title"><svg class="icon" aria-hidden="true"><use href="#rank-icon"/></svg>チーム順位</h2>
             <p id="ranking-date" class="muted"></p>  <!-- 順位の対象日 -->
           </div>
           <p class="muted">選択日に記録されたチームの合計歩数で集計</p>
@@ -118,6 +151,13 @@
           <p id="ranking-empty" class="muted" hidden></p>  <!-- チームがまだないときの案内 -->
         </section>
         <p class="muted visit-note">ログイン中にサイトを開いた日は、管理者が確認できます。</p>
+        <!-- スマホで親指が届く位置に移動ボタンを置きます。 -->
+        <nav id="mobile-nav" aria-label="利用者メニュー">
+          <button type="button" data-jump="dashboard"><svg class="icon" aria-hidden="true"><use href="#edit-icon"/></svg>記録</button>
+          <button type="button" data-jump="my-trend"><svg class="icon" aria-hidden="true"><use href="#chart-icon"/></svg>グラフ</button>
+          <button type="button" data-jump="teams"><svg class="icon" aria-hidden="true"><use href="#rank-icon"/></svg>順位</button>
+          <button type="button" class="open-sync"><svg class="icon" aria-hidden="true"><use href="#sync-icon"/></svg>歩数連携</button>
+        </nav>
       </section>
 
       <!-- 管理者権限のない人が管理画面を開こうとしたときに表示します。 -->
@@ -161,6 +201,24 @@
           <a class="back" href="#participant">利用者画面を見る</a>
         </div>
         <p id="admin-status" class="feedback" role="status"></p>  <!-- 管理操作の結果を表示 -->
+        <!-- 連携に必要な窓口がまだない場合だけ、管理者に準備方法を案内します。 -->
+        <section id="sync-setup" class="card" hidden>
+          <h2>歩数連携の初期設定</h2>
+          <p>初回のみ、下のリンクから設定用SQLを開き、「Run」を押してこのページを更新してください。手入力は設定前から使えます。</p>
+          <a id="sync-setup-link" class="back" target="_blank" rel="noopener noreferrer">Supabase で歩数連携のSQLを開く</a>
+          <details class="registration-query">
+            <summary>リンクで開けないときは設定用SQLを表示</summary>
+            <button type="button" id="copy-sql" class="primary">SQLをコピー</button>
+            <pre id="sync-sql"></pre>
+          </details>
+        </section>
+        <!-- 管理者が長い一覧をスクロールせず目的の欄を開けるようにします。 -->
+        <nav class="admin-jumps" aria-label="管理画面内の移動">
+          <button type="button" data-jump="team-title">チーム</button>
+          <button type="button" data-jump="goal-title">目標</button>
+          <button type="button" data-jump="export-title" id="jump-export">Excel出力</button>
+          <button type="button" data-jump="members-title">参加者</button>
+        </nav>
         <div class="dashboard-grid">
           <section class="card" aria-labelledby="team-title">
             <h2 id="team-title">チームを追加</h2>
@@ -265,6 +323,8 @@
       </section>
     </main>
 
+    <!-- 期限が近づいたら継続できることを案内します。 -->
+    <aside id="idle-warning" role="status" hidden>まもなく自動ログアウトします。<button type="button" class="primary">利用を続ける</button></aside>
     <footer class="footer">  <!-- ページ下部の「管理者向け」を押すと開くメニュー -->
       <details>
         <summary>管理者向け</summary>

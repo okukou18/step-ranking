@@ -1,4 +1,6 @@
 import { createClient } from '@supabase/supabase-js'  // Supabaseと通信するための道具
+import { idleTimer } from './idle.js'  // 無操作時間の計測
+import { stepSync } from './step-sync.js'  // スマホからの歩数連携
 import './style.css'  // 画面の配色や配置を読み込む
 import { dailyRate, renderStepHistory } from './step-chart.js'  // 達成率の計算とグラフの描画
 // 管理画面の初期設定で表示するSQL（データベースへの指示書）を、文字として読み込みます。
@@ -24,6 +26,10 @@ const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY  // ブラ�
 // 両方の設定がある場合に接続を準備
 const supabase = projectUrl && publishableKey ? createClient(projectUrl, publishableKey) : null
 
+const sync = supabase && stepSync(supabase, projectUrl, publishableKey, supabaseSqlEditorUrl)
+const idle = idleTimer(() => void timeoutLogout())
+let signingIn = false  // パスワードを入力したログインと、ページ再読み込みによる復帰を区別する
+let timedOut = false  // 自動ログアウト処理中に古いログイン情報を復元しない
 let user  // ログインしている本人の情報
 let authRequest = 0  // アカウントが変わった後に古い応答を無視するための番号
 let isAdmin = false  // 管理者と確認できたときだけtrueになる
@@ -163,6 +169,11 @@ async function loadDashboard(request) {
   countField.value = ''
   byId('percent').textContent = '—'
   byId('progress').value = 0
+  byId('goal-ring').style.setProperty('--filled', '0%')
+  byId('day-total').textContent = '—'
+  byId('day-unit').hidden = true
+  byId('day-caption').textContent = dateField.value === today() ? '今日の歩数'
+    : dateField.value === yesterday() ? '昨日の歩数' : '選択日の歩数'
   for (const id of ['greeting', 'account-number', 'my-team', 'goal-label', 'step-summary']) byId(id).textContent = ''
   byId('ranking-list').replaceChildren()
   byId('ranking-empty').hidden = true
@@ -192,6 +203,12 @@ async function loadDashboard(request) {
   const percentage = dailyRate(entry?.step_count ?? 0, settings.daily_goal)  // 達成率の計算はstep-chart.jsにある
   byId('percent').textContent = entry ? number.format(percentage) : '—'  // 0歩は0％、未入力は「—」
   byId('progress').value = Math.min(100, percentage)  // 目標を超えた場合も棒は100％まで伸ばす
+  // 目標の円と、選んだ日の歩数。未記録と0歩を区別します。
+  byId('goal-ring').style.setProperty('--filled', byId('progress').value + '%')
+  byId('goal-ring').classList.toggle('long-number', percentage >= 1000)
+  byId('day-total').textContent = entry ? number.format(entry.step_count) : '未記録'
+  byId('day-total').classList.toggle('compact', !entry || entry.step_count >= 100000)
+  byId('day-unit').hidden = !entry
   byId('goal-label').textContent = '目標 ' + number.format(settings.daily_goal) + ' 歩'
   byId('step-summary').textContent = entry ? number.format(entry.step_count) + ' 歩を記録済み' : 'この日の記録はまだありません。'
   countField.value = entry?.step_count ?? ''  // 記録済みなら修正できるように入力欄に戻す
@@ -278,7 +295,7 @@ function showReportSetup() {  // Excel出力と訪問記録の初期設定を案
   if (editorUrl) link.href = editorUrl
   byId('report-setup-sql').textContent = reportSql  // リンクが使えないときにコピーできるよう全文を載せる
   byId('report-setup').hidden = false
-  byId('step-export').hidden = true  // 設定が必要な間は出力欄と訪問確認欄を隠す
+  byId('jump-export').hidden = byId('step-export').hidden = true  // 設定が必要な間は出力欄と訪問確認欄を隠す
   byId('visit-panel').hidden = true
 }
 
@@ -414,10 +431,11 @@ async function exportSteps(event) {
 
 // 管理画面を開いたときに、Excel出力・訪問確認・共通目標・参加者一覧を準備します。
 async function loadAdmin(request) {
+  void sync.checkAdmin()  // 連携の準備状況を、ほかの管理機能と独立して確認
   const members = byId('members')
   members.replaceChildren()
   byId('report-setup').hidden = true
-  byId('step-export').hidden = false
+  byId('jump-export').hidden = byId('step-export').hidden = false
   byId('visit-panel').hidden = false
   status('export-status')
   status('visit-status')
@@ -616,6 +634,7 @@ async function render() {
   byId('admin-denied').hidden = !user || !wantsAdmin || isAdmin  // 権限がないときの案内
   byId('admin-registration').hidden = !user || !wantsRegistration
   byId('dashboard').hidden = !user || wantsAdmin || wantsRegistration
+  document.body.classList.toggle('has-tabs', !byId('dashboard').hidden)  // スマホの下部メニュー用に余白を確保
   status('notice')
   if (!user) {
     updateAuthHeading()  // ログイン前は入口に合った説明を表示
@@ -665,6 +684,8 @@ function setSignup(creating) {  // 同じ入力フォームを新規登録とロ
   userNumber.disabled = creating
   userNumber.required = !creating
   // 端末のパスワード管理機能に入力の目的を伝える
+  password.type = 'password'
+  byId('show-password').setAttribute('aria-pressed', 'false')
   password.autocomplete = creating ? 'new-password' : 'current-password'
   password.minLength = creating ? 8 : 0  // 新規登録のパスワードは8文字以上
   byId('auth-submit').textContent = creating ? '登録する' : 'ログイン'
@@ -694,6 +715,36 @@ async function accountErrorMessage(error) {  // 登録・ログインの失敗�
 
 // 画面の操作と処理をつなぎます。ボタンを押したときの動きを調べるならここから読みます。
 function bindEvents() {
+  // 目のボタンを押したときだけ、入力中のパスワードを確認できるようにします。
+  byId('show-password').onclick = event => {
+    const field = authForm.elements.password
+    field.type = field.type === 'password' ? 'text' : 'password'
+    event.currentTarget.setAttribute('aria-pressed', String(field.type === 'text'))
+  }
+  // メニュー移動ではページを読み直さず、入力途中の歩数を保ちます。
+  for (const button of document.querySelectorAll('[data-jump]')) {
+    button.onclick = () => {
+      const target = byId(button.dataset.jump)
+      if (target === byId('dashboard')) window.scrollTo(0, 0)
+      else if (!target.hidden) target.scrollIntoView({ block: 'start' })
+      else status('steps-status', 'グラフの読み込みをお待ちください。')
+    }
+  }
+  // スクロール位置に合わせて、今見ている項目の色を変えます。
+  function selectTab() {
+    const section = ['teams', 'my-trend'].find(id => {
+      const node = byId(id)
+      if (byId('dashboard').hidden || node.hidden || window.scrollY < 5) return false
+      const bottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2
+      return node.getBoundingClientRect().top <= window.innerHeight * (bottom ? .8 : .42)
+    }) ?? 'dashboard'
+    for (const button of byId('mobile-nav').querySelectorAll('[data-jump]')) {
+      button.setAttribute('aria-current', button.dataset.jump === section ? 'location' : 'false')
+    }
+  }
+  selectTab()
+  new ResizeObserver(selectTab).observe(byId('dashboard'))
+  window.addEventListener('scroll', selectTab, { passive: true })
   byId('export-form').addEventListener('submit', exportSteps)  // Excel出力
   byId('visit-date').addEventListener('change', () => void loadVisits())  // 訪問の確認日を変更
   document.addEventListener('visibilitychange', () => {  // 別のアプリやタブから戻ったときにも訪問を確認
@@ -741,12 +792,16 @@ function bindEvents() {
         const tokens = result(await supabase.functions.invoke('step-accounts', {
           body: { action: 'login', userNumber: Number(userNumber.value), password: password.value },
         }))
+        signingIn = true
         result(await supabase.auth.setSession(tokens))  // 本人確認の結果を使ってログイン状態にする
       }
+      password.type = 'password'
+      byId('show-password').setAttribute('aria-pressed', 'false')
       password.value = ''  // 成功後はパスワード欄を空に戻す
     } catch (error) {
       status('notice', await accountErrorMessage(error), true)
     } finally {
+      signingIn = false
       submit.disabled = toggle.disabled = false
     }
   })
@@ -818,6 +873,7 @@ function bindEvents() {
   })
 
   window.addEventListener('hashchange', () => {  // URLの「#」以降が変わるたびに画面を切り替える
+    sync.reset()  // 画面を移動したら発行中のキーを消す
     memberMonth = null  // 前に見ていた人や月を次の画面に引き継がない
     viewedMember = null
     status('admin-status')
@@ -827,12 +883,47 @@ function bindEvents() {
   })
 }
 
+// 期限を過ぎたら通信を待たずに歩数や管理画面を隠し、この端末の認証を終了します。
+async function timeoutLogout() {
+  if (timedOut) return
+  timedOut = true
+  await changeUser(null)
+  byId('auth-submit').disabled = true
+  status('notice', '30分間操作がなかったため、自動ログアウトしました。')
+  window.scrollTo(0, 0)
+  try {
+    result(await supabase.auth.signOut({ scope: 'local' }))  // 別の端末のログインは維持する
+  } catch {
+    // 圏外でも次の起動でログインが復活しないよう、このサイトの認証情報だけを削除します。
+    const storageKey = 'sb-' + new URL(projectUrl).hostname.split('.')[0] + '-auth-token'
+    try { localStorage.removeItem(storageKey) } catch { /* 端末で保存禁止の場合は再読み込みで消える */ }
+    location.reload()
+    return
+  }
+  timedOut = false
+  byId('auth-submit').disabled = false
+}
+
 // ログインやログアウトで利用者が変わったとき、前の人の情報を片付けてから画面を開き直します。
-async function changeUser(nextUser) {
+async function changeUser(nextUser, fresh = false) {
+  if (nextUser && timedOut) return
   if (user !== undefined && user?.id === nextUser?.id) return  // 同じ人のログイン状態が更新されただけなら終了
   const request = ++authRequest
   ++screenRequest  // 前のアカウントで読み込み中だった結果を無効にする
+  idle.stop()
+  sync.reset()
   user = nextUser
+  // 別のアカウントで入り直したら今日の日付に戻す
+  if (fresh) dateField.value = today()
+  countField.value = ''
+  loadedDay = null
+  for (const id of ['greeting', 'my-team', 'account-number', 'day-total', 'ranking-list',
+    'admin-grant-sql', 'admin-registration-account', 'admin-member-name', 'admin-member-account',
+    'admin-member-days', 'admin-member-total', 'admin-member-average', 'admin-member-status',
+    'step-month-total', 'step-cumulative-total', 'step-summary', 'percent', 'export-status', 'visit-status']) {
+    byId(id).replaceChildren()  // 登録情報や前の人の記録を残さない
+  }
+  byId('admin-sql-editor').removeAttribute('href')
   visit = null
   byId('members').replaceChildren()  // 参加者の一覧と訪問状況を消す
   byId('visit-date').value = ''
@@ -859,6 +950,7 @@ async function changeUser(nextUser) {
     return
   }
   byId('auth').hidden = true
+  if (!idle.start(user.id, fresh)) return  // 期限切れの復帰は訪問に数えない
   void recordVisit()  // 歩数入力の有無にかかわらず今日の訪問を記録
   const { data, error } = await supabase.rpc('is_step_admin')  // 管理者かどうかをSupabaseに問い合わせる
   if (request !== authRequest) return
@@ -874,7 +966,8 @@ if (supabase) {
   status('notice', '接続中…')
   // 前回のログイン状態の復元やログイン・ログアウトの通知を受け取ります。
   supabase.auth.onAuthStateChange((_event, session) => {
-    setTimeout(() => void changeUser(session?.user ?? null), 0)  // 通知を受け終えた後で次の問い合わせを始める
+    const fresh = signingIn && _event === 'SIGNED_IN'
+    setTimeout(() => void changeUser(session?.user ?? null, fresh), 0)  // 通知を受け終えた後で次の問い合わせを始める
   })
 } else {
   status('notice', 'Supabase の接続設定が必要です。リポジトリの README に沿って設定してください。')
