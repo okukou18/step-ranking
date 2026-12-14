@@ -1,67 +1,74 @@
-name: Deploy GitHub Pages
+name: Deploy GitHub Pages  # GitHubのActions画面に表示される名前
 on:
   push:
-    branches: [main]
-  workflow_dispatch:
+    branches: [main]  # mainに変更が届くと自動で公開を始める
+  workflow_dispatch:  # Actions画面からの手動実行も許可
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+permissions:  # 公開に必要な権限
+  contents: read  # リポジトリのファイルを読む
+  pages: write  # GitHub Pagesに公開する
+  id-token: write  # 公開を実行している処理の身元を証明する
 
-concurrency:
+concurrency:  # 複数の公開が同時に走らないようにまとめる
   group: pages
-  cancel-in-progress: false
+  cancel-in-progress: false  # 公開中の場合は完了を待つ
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest  # GitHubが用意した作業用のコンピュータで実行
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url }}  # 公開したサイトのURLを実行結果に載せる
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v4  # リポジトリのコードを取得
+      - uses: actions/setup-node@v4  # サイトを組み立てるためのNode.jsを準備
         with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
+          node-version: 24  # 使用するNode.jsのバージョン
+          cache: npm  # ダウンロードした部品を次回も再利用
+      - run: npm ci  # package-lock.jsonに記録された版の部品をインストール
       - name: Build site
+        # 接続先と公開キーはGitHubの設定画面にある「Variables」から読みます。
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: |
+          # 接続先が空欄なら、このサイトで使っているSupabaseのURLを使います。
           if [ -z "$VITE_SUPABASE_URL" ]; then
             export VITE_SUPABASE_URL=https://cihujznpzlrvbalvnbqe.supabase.co
             echo "::notice title=Supabase URL::VITE_SUPABASE_URL が未設定のため、step-ranking の Project URL を使用します。"
           fi
+          # 公開キーがなければ、設定場所を表示して公開を止めます。
           if [ -z "$VITE_SUPABASE_PUBLISHABLE_KEY" ]; then
             echo "::error title=Supabase の公開キーが未設定です::Settings → Secrets and variables → Actions → Variables で VITE_SUPABASE_PUBLISHABLE_KEY を登録してください。"
             exit 1
           fi
+          # 次のNODEまでの範囲では、公開前に番号ログインの接続を確かめます。
           node --input-type=module <<'NODE'
           const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY
+          // 新規登録と番号ログインの受付先
           const endpoint = new URL('/functions/v1/step-accounts', process.env.VITE_SUPABASE_URL)
+          // テスト用の番号とパスワードを送って、認証エラーが正しく返るか確かめます。
           const response = await fetch(endpoint, {
             method: 'POST',
             headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'login', userNumber: 2147483647, password: 'deployment-check' }),
-            signal: AbortSignal.timeout(15000),
+            signal: AbortSignal.timeout(15000),  // 応答を待つのは最長15秒
           })
           const body = await response.json().catch(() => null)
+          // このテストでは「認証情報が違う」という応答が正常です。他の結果なら設定を確認します。
           if (response.status !== 401 || body?.error !== 'invalid_credentials') {
             const detail = body?.error === 'account_setup_required'
               ? 'Supabase の SQL Editor でユーザーIDの追加用SQLを実行してください。'
               : 'Supabase の Edge Functions で step-accounts のデプロイと接続設定を確認してください。'
             console.error(`::error title=番号ログインの接続確認に失敗しました::HTTP ${response.status}。${detail}`)
-            process.exit(1)
+            process.exit(1)  // 接続を確認できなければ公開を中止
           }
           console.log('Supabase の番号ログインに接続できました。')
           NODE
-          npm run build
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+          npm run build  # ブラウザに配るファイルをdistフォルダに作成
+      - uses: actions/configure-pages@v5  # 公開先の設定を確認
+      - uses: actions/upload-pages-artifact@v3  # 公開するファイルをGitHubに渡す
         with:
-          path: dist
-      - uses: actions/deploy-pages@v4
+          path: dist  # 組み立て済みの画面だけを指定
+      - uses: actions/deploy-pages@v4  # GitHub Pagesに反映
         id: deployment

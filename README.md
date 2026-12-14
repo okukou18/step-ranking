@@ -4,6 +4,30 @@
 
 参加者は表示名とパスワードで登録します。発行された連番のユーザーIDとパスワードでログインできます。Supabase Auth には登録時に生成した内部識別用のアドレスを使います。
 
+## コードの読み方
+
+初めて読むときは、[1日の達成率の計算](src/step-chart.js) から始めてみてください。`steps` は歩数、`goal` は目標歩数です。`steps * 100 / goal` は「歩数 × 100 ÷ 目標歩数」を意味します。8,000歩で目標が10,000歩なら80％です。
+
+コードの横や直前にある日本語は、処理の意味を説明する「コメント」です。GitHubでファイルを開くと読めます。長いファイルでは、下の表の「探す言葉」をページ内検索すると該当する場所に移動できます。
+
+| 知りたいこと | 開くファイル | 探す言葉 |
+| --- | --- | --- |
+| 画面の見出しやボタンの位置 | [index.html](index.html) | 歩数を保存 |
+| 配色やスマホでの並び方 | [src/style.css](src/style.css) | スマホ向けの配置 |
+| 「歩数を保存」を押した後の動き | [src/main.js](src/main.js) | `stepsForm.addEventListener` |
+| 日別・月別の達成率とグラフ | [src/step-chart.js](src/step-chart.js) | `dailyRate`、`renderStepHistory` |
+| Excelの列や書式 | [src/step-export.js](src/step-export.js) | `stepWorkbook` |
+| 新規登録とログイン | [step-accounts/index.ts](supabase/functions/step-accounts/index.ts) | `register`、`login` |
+| ユーザーIDの自動発行 | [ユーザーIDの設定](supabase/migrations/20261210000100_user_numbers.sql) | `user_number` |
+| 歩数の保存先やチーム順位の計算 | [supabase/schema.sql](supabase/schema.sql) | `public.steps`、`team_ranking` |
+| 管理者が参加者の記録を開く処理と削除の条件 | [参加者管理の設定](supabase/migrations/20261211000100_admin_participants.sql) | `get_step_participant`、`delete_step_participant` |
+| 訪問記録とExcelに出すデータの取得 | [訪問記録とExcelの設定](supabase/migrations/20261213000100_step_reports.sql) | `record_step_visit`、`get_step_export` |
+| GitHubに届いた変更をサイトに反映する手順 | [pages.yml](.github/workflows/pages.yml) | `npm run build`、`deploy-pages` |
+
+たとえば、[画面](index.html) の「歩数を保存」を押すと、[main.js](src/main.js) の `stepsForm.addEventListener` から処理が始まります。`upsert` が同じ人・同じ日の歩数を追加または修正し、`render()` が最新の合計や順位を画面に反映します。
+
+設定ファイルのうち、JSON形式にはコメントを書けません。[package.json](package.json) の `scripts` は開発や公開準備のためのコマンド、`dependencies` はサイトが使う外部の部品の一覧です。[package-lock.json](package-lock.json) は、同じバージョンの部品を使えるように自動で作られます。
+
 ## Supabase の準備
 
 1. 新規プロジェクトでは **SQL Editor → New query** で [supabase/schema.sql](supabase/schema.sql) を一度実行します。

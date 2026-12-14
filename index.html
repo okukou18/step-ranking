@@ -1,106 +1,126 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja">  <!-- ページの言語を日本語にする -->
   <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f4f7f1">
-    <title>歩数ランキング</title>
+    <meta charset="UTF-8">  <!-- 日本語を正しく表示する文字設定 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1">  <!-- スマホの画面幅に合わせる -->
+    <meta name="theme-color" content="#f4f7f1">  <!-- 対応ブラウザの上部に使う色 -->
+    <title>歩数ランキング</title>  <!-- ブラウザのタブに表示するサイト名 -->
   </head>
   <body>
+    <!-- 画面の最上部。idはmain.jsが部品を探す名前、classはstyle.cssで見た目をそろえる名前です。 -->
     <header class="header">
+      <!-- サイト名を押すと最初の画面に戻る -->
       <a class="brand" href="#"><span class="brand-mark" aria-hidden="true">↗</span>歩数ランキング</a>
-      <nav id="main-menu" aria-label="メインメニュー" hidden>
-        <a id="admin-shortcut" href="#admin" hidden>管理画面</a>
+      <nav id="main-menu" aria-label="メインメニュー" hidden>  <!-- hiddenが付いた部分は必要になるまで隠す -->
+        <a id="admin-shortcut" href="#admin" hidden>管理画面</a>  <!-- 管理者用の近道 -->
         <button id="logout" class="quiet" type="button">ログアウト</button>
       </nav>
     </header>
 
     <main>
+      <!-- 接続エラーや登録結果など、ページ全体のお知らせ -->
       <p id="notice" class="notice" role="status" hidden></p>
 
+      <!-- 管理者が「利用者画面を見る」を押したときだけ出す案内です。 -->
       <aside id="participant-preview" class="participant-preview" aria-label="表示モード" hidden>
         <strong>利用者画面を表示中</strong>
         <a class="back" href="#admin">管理画面へ戻る</a>
       </aside>
 
+      <!-- ログインと新規登録で共用する画面。ボタンの動きはmain.jsの「bindEvents」で設定します。 -->
       <section id="auth" class="card auth" hidden aria-labelledby="auth-title">
         <h1 id="auth-title">ログイン</h1>
         <p id="auth-help" class="muted">歩数を記録して、チームの順位を確認できます。</p>
-        <form id="auth-form">
+        <form id="auth-form">  <!-- 入力した情報をまとめて送る部分 -->
+          <!-- 新規登録のときだけ表示名を入力する（最大50文字） -->
           <label id="name-label" hidden>表示名<input name="displayName" maxlength="50" autocomplete="nickname" disabled></label>
+          <!-- ログインには発行済みの数字のIDを使う -->
           <label id="user-number-label">ユーザーID<input name="userNumber" inputmode="numeric" pattern="[1-9][0-9]{0,9}" maxlength="10" autocomplete="username" required></label>
+          <!-- 入力中のパスワードは伏せて表示 -->
           <label>パスワード<input name="password" type="password" autocomplete="current-password" required></label>
           <button class="primary" id="auth-submit" type="submit">ログイン</button>
         </form>
+        <!-- 登録画面とログイン画面を切り替える -->
         <button id="auth-toggle" class="quiet" type="button">アカウントを作成</button>
       </section>
 
+      <!-- 利用者のメイン画面。下の空欄にはmain.jsの「loadDashboard」が本人のデータを入れます。 -->
       <section id="dashboard" hidden aria-labelledby="dashboard-title">
         <div class="hero">
           <div>
-            <p id="greeting" class="greeting"></p>
+            <p id="greeting" class="greeting"></p>  <!-- 表示名 -->
             <h1 id="dashboard-title">歩数ダッシュボード</h1>
-            <p id="account-number" class="team-line"></p>
-            <p id="my-team" class="team-line"></p>
+            <p id="account-number" class="team-line"></p>  <!-- ログインに使う番号 -->
+            <p id="my-team" class="team-line"></p>  <!-- 所属と順位 -->
           </div>
         </div>
-        <div class="date-bar">
+        <div class="date-bar">  <!-- ここで選んだ日が歩数の入力と順位の基準になる -->
           <div class="date-shortcuts">
             <button id="today" type="button">今日</button>
             <button id="yesterday" type="button">昨日</button>
           </div>
+          <!-- 今日・昨日以外の日も選べるカレンダー -->
           <label class="date-label">記録日<input id="date" type="date" required></label>
         </div>
-        <div class="dashboard-grid">
+        <div class="dashboard-grid">  <!-- 横幅が狭いときは各欄を縦に並べる -->
+          <!-- 選択した1日の目標達成度です。月の達成率は下の「歩数の推移と達成率」に表示します。 -->
           <section class="card" aria-labelledby="progress-title">
             <h2 id="progress-title">目標達成度</h2>
             <div class="progress-summary">
+              <!-- 目標を超えたら100％より大きな数値も表示 -->
               <p><strong id="percent">—</strong><span> %</span></p>
-              <p id="goal-label" class="muted"></p>
+              <p id="goal-label" class="muted"></p>  <!-- 共通の一日目標 -->
             </div>
+            <!-- 目標までの進み具合を棒で表示 -->
             <progress id="progress" max="100" value="0" aria-labelledby="progress-title"></progress>
-            <p id="step-summary" class="muted"></p>
+            <p id="step-summary" class="muted"></p>  <!-- 選択日の記録の有無と歩数 -->
+            <!-- 左に選択月の合計、右に全期間の累計を表示します。 -->
             <dl class="step-statistics step-totals" aria-label="自分の歩数合計">
               <div><dt id="step-month-label">選択月の合計</dt><dd id="step-month-total">—</dd></div>
               <div><dt>累計歩数</dt><dd id="step-cumulative-total">—</dd></div>
             </dl>
             <p id="step-totals-status" class="feedback" role="status"></p>
           </section>
+          <!-- 歩数の入力と修正に使う欄です。送信後の処理はmain.jsの「stepsForm」を参照します。 -->
           <section class="card" aria-labelledby="record-title">
             <h2 id="record-title">歩数を記録</h2>
             <form id="steps-form">
+              <!-- 0から100万までの整数を受け付ける。空欄では保存できない -->
               <label>選択日の歩数<input name="count" type="number" min="0" max="1000000" step="1" inputmode="numeric" placeholder="例 7500" required></label>
               <button class="primary" type="submit">歩数を保存</button>
             </form>
-            <p id="steps-status" class="feedback" role="status"></p>
+            <p id="steps-status" class="feedback" role="status"></p>  <!-- 保存できたかどうかをここで通知 -->
           </section>
         </div>
+        <!-- 選択した月のグラフと日別の表。計算方法はsrc/step-chart.jsにあります。 -->
         <section class="card ranking" id="my-trend" aria-labelledby="trend-title" hidden>
           <div class="section-heading">
             <h2 id="trend-title">歩数の推移と達成率</h2>
             <p id="trend-month" class="muted"></p>
           </div>
-          <div id="my-step-chart"></div>
-          <details id="my-history">
+          <div id="my-step-chart"></div>  <!-- グラフを入れる場所 -->
+          <details id="my-history">  <!-- 押すと日別の表が開く -->
             <summary>日ごとの歩数と達成率を見る</summary>
             <table class="step-history">
               <thead><tr><th scope="col">日付</th><th scope="col">歩数</th><th scope="col">達成率</th></tr></thead>
-              <tbody id="my-step-records"></tbody>
+              <tbody id="my-step-records"></tbody>  <!-- 記録がある日ごとに1行追加 -->
             </table>
           </details>
         </section>
+        <!-- チーム順位。データベースで順位を計算し、main.jsの「renderRanking」で一覧を作ります。 -->
         <section class="card ranking" aria-labelledby="ranking-title">
           <div class="section-heading">
             <h2 id="ranking-title">チーム順位</h2>
-            <p id="ranking-date" class="muted"></p>
+            <p id="ranking-date" class="muted"></p>  <!-- 順位の対象日 -->
           </div>
           <p class="muted">選択日に記録されたチームの合計歩数で集計</p>
-          <ol id="ranking-list" class="ranking-list"></ol>
-          <p id="ranking-empty" class="muted" hidden></p>
+          <ol id="ranking-list" class="ranking-list"></ol>  <!-- チームごとの順位と合計歩数 -->
+          <p id="ranking-empty" class="muted" hidden></p>  <!-- チームがまだないときの案内 -->
         </section>
         <p class="muted visit-note">ログイン中にサイトを開いた日は、管理者が確認できます。</p>
       </section>
 
+      <!-- 管理者権限のない人が管理画面を開こうとしたときに表示します。 -->
       <section id="admin-denied" class="card auth" hidden aria-labelledby="admin-denied-title">
         <h1 id="admin-denied-title">管理画面</h1>
         <p>このアカウントには管理者権限がありません。</p>
@@ -110,9 +130,10 @@
         </div>
       </section>
 
+      <!-- 管理者登録。Supabaseで登録を行ってから「登録を確認」で権限を読み直します。 -->
       <section id="admin-registration" class="card auth" hidden aria-labelledby="admin-registration-title">
         <h1 id="admin-registration-title">管理者登録</h1>
-        <p id="admin-registration-account" role="status"></p>
+        <p id="admin-registration-account" role="status"></p>  <!-- 登録対象のユーザーIDを表示 -->
         <div id="admin-registration-steps" hidden>
           <ol class="registration-steps">
             <li id="admin-registration-open">Supabase の管理アカウントで登録用SQLを開きます。</li>
@@ -120,77 +141,86 @@
             <li>このページに戻り、<strong>登録を確認</strong> を押します。</li>
           </ol>
           <div class="account-actions">
+            <!-- 登録用SQLを入れたSupabaseの画面を別のタブで開く -->
             <a id="admin-sql-editor" class="back" target="_blank" rel="noopener noreferrer">Supabase で登録用SQLを開く</a>
             <button id="check-admin-registration" class="primary" type="button">登録を確認</button>
           </div>
           <details class="registration-query">
             <summary>登録用SQLを表示</summary>
-            <pre id="admin-grant-sql"></pre>
+            <pre id="admin-grant-sql"></pre>  <!-- 手動で貼り付ける場合の登録用SQL -->
           </details>
         </div>
         <a id="admin-registration-done" class="back" href="#admin" hidden>管理画面を開く</a>
       </section>
 
+      <!-- 管理画面の一覧。表示内容と入力欄の初期値はmain.jsの「loadAdmin」で準備します。 -->
       <section id="admin" hidden aria-labelledby="admin-title">
         <div class="section-heading admin-heading">
           <h1 id="admin-title">管理画面</h1>
+          <!-- 管理者自身が利用者として操作できる画面へ移動 -->
           <a class="back" href="#participant">利用者画面を見る</a>
         </div>
-        <p id="admin-status" class="feedback" role="status"></p>
+        <p id="admin-status" class="feedback" role="status"></p>  <!-- 管理操作の結果を表示 -->
         <div class="dashboard-grid">
           <section class="card" aria-labelledby="team-title">
             <h2 id="team-title">チームを追加</h2>
-            <form id="team-form">
+            <form id="team-form">  <!-- 新しいチームを追加する欄 -->
               <label>チーム名<input name="name" maxlength="50" required></label>
               <button class="primary" type="submit">追加</button>
             </form>
           </section>
           <section class="card" aria-labelledby="goal-title">
             <h2 id="goal-title">共通の一日目標</h2>
-            <form id="goal-form">
+            <form id="goal-form">  <!-- 全員の一日目標を変更する欄 -->
+              <!-- 目標は1歩以上100万歩以下 -->
               <label>目標歩数<input name="goal" type="number" min="1" max="1000000" step="1" inputmode="numeric" required></label>
               <button class="primary" type="submit">目標を保存</button>
             </form>
           </section>
         </div>
+        <!-- Excel出力と訪問記録を使う準備ができていないときの案内です。 -->
         <section id="report-setup" class="card ranking" hidden aria-labelledby="report-setup-title">
           <h2 id="report-setup-title">Excel出力と訪問記録の初期設定</h2>
           <p>初回のみ、Supabase で設定用SQLを開いて「Run」を押し、このページを再読み込みしてください。</p>
           <a id="report-setup-link" class="back" target="_blank" rel="noopener noreferrer">Supabase で設定用SQLを開く</a>
           <details class="registration-query">
             <summary>設定用SQLを表示</summary>
-            <pre id="report-setup-sql"></pre>
+            <pre id="report-setup-sql"></pre>  <!-- 手動で実行する場合にコピーするSQL -->
           </details>
         </section>
+        <!-- Excel出力。main.jsの「exportSteps」が記録を取得し、step-export.jsで表を作ります。 -->
         <section id="step-export" class="card ranking" aria-labelledby="export-title">
           <h2 id="export-title">歩数データのExcel出力</h2>
           <p class="muted">全員の記録をユーザーID別に出力します。表示名は含みません。開始日が空欄の場合は最初の記録から出力します。</p>
           <form id="export-form">
-            <label>開始日（任意）<input name="start" type="date"></label>
-            <label>終了日<input name="end" type="date" required></label>
+            <label>開始日（任意）<input name="start" type="date"></label>  <!-- 空欄なら最初の記録から -->
+            <label>終了日<input name="end" type="date" required></label>  <!-- この日の記録も含める -->
             <button type="submit" class="primary">Excelで出力（.xlsx）</button>
           </form>
-          <p id="export-status" class="feedback" role="status"></p>
+          <p id="export-status" class="feedback" role="status"></p>  <!-- 出力件数やエラーを表示 -->
         </section>
+        <!-- 参加者ごとに訪問状況を確認したり、チームを変更したりする欄です。 -->
         <section class="card ranking" aria-labelledby="members-title">
           <h2 id="members-title">参加者</h2>
           <p class="muted">名前を押すと歩数記録が開きます。所属を変更すると、過去の記録も変更後のチームに集計されます。</p>
-          <div id="visit-panel">
+          <div id="visit-panel">  <!-- 歩数の記録日とは別に訪問の確認日を選ぶ -->
             <div class="section-heading">
               <label class="date-label">訪問の確認日<input id="visit-date" type="date" required></label>
-              <p id="visit-status" class="feedback" role="status"></p>
+              <p id="visit-status" class="feedback" role="status"></p>  <!-- 選んだ日に訪問した人数 -->
             </div>
             <p class="muted">ログイン中にサイトを開いた日を日本時間で記録します。初期設定前の訪問は含みません。</p>
           </div>
-          <div id="members"></div>
+          <div id="members"></div>  <!-- 名前のリンク、訪問状況、所属の選択欄を追加 -->
         </section>
       </section>
 
+      <!-- 管理者が名前を押したときに開く、参加者1人分の記録です。 -->
       <section id="admin-member" hidden aria-labelledby="admin-member-title">
         <a class="back" href="#admin">← 参加者一覧へ戻る</a>
         <h1 id="admin-member-title">参加者の記録</h1>
         <p id="admin-member-status" class="feedback" role="status"></p>
 
+        <!-- 参加者の詳細を取得するための初期設定 -->
         <section id="admin-member-setup" class="card ranking" hidden aria-labelledby="admin-member-setup-title">
           <h2 id="admin-member-setup-title">参加者管理の初期設定</h2>
           <p>Supabase の管理アカウントで設定用SQLを実行し、このページを再読み込みしてください。</p>
@@ -201,48 +231,49 @@
           </details>
         </section>
 
-        <div id="admin-member-content" hidden>
+        <div id="admin-member-content" hidden>  <!-- 記録が読み込めたらここから下を表示 -->
           <section class="card ranking" aria-labelledby="admin-member-name">
             <div class="section-heading">
               <div>
                 <h2 id="admin-member-name" class="member-name"></h2>
-                <p id="admin-member-account" class="muted"></p>
+                <p id="admin-member-account" class="muted"></p>  <!-- ユーザーIDや所属チーム -->
               </div>
+              <!-- 管理者アカウントには削除ボタンを出さない -->
               <button id="delete-member" class="danger" type="button" hidden>ユーザーを削除</button>
             </div>
           </section>
 
           <section class="card ranking" aria-labelledby="admin-member-history">
             <h2 id="admin-member-history">日ごとの歩数</h2>
-            <div class="member-month">
+            <div class="member-month">  <!-- この参加者の前月・次月の記録へ移動 -->
               <button id="admin-member-previous" type="button">前月</button>
               <strong id="admin-member-month" aria-live="polite"></strong>
               <button id="admin-member-next" type="button">次月</button>
             </div>
-            <dl class="step-statistics">
+            <dl class="step-statistics">  <!-- 記録日数、合計歩数、記録日の平均を表示 -->
               <div><dt>記録した日</dt><dd id="admin-member-days"></dd></div>
               <div><dt>合計歩数</dt><dd id="admin-member-total"></dd></div>
               <div><dt>記録日の平均</dt><dd id="admin-member-average"></dd></div>
             </dl>
-            <div id="admin-step-chart"></div>
+            <div id="admin-step-chart"></div>  <!-- 利用者と同じ計算で作るグラフ -->
             <table id="admin-member-table" class="step-history" hidden>
               <thead><tr><th scope="col">日付</th><th scope="col">歩数</th><th id="admin-rate-label" scope="col">達成率</th></tr></thead>
-              <tbody id="admin-member-records"></tbody>
+              <tbody id="admin-member-records"></tbody>  <!-- この人の日別の歩数と達成率 -->
             </table>
           </section>
         </div>
       </section>
     </main>
 
-    <footer class="footer">
+    <footer class="footer">  <!-- ページ下部の「管理者向け」を押すと開くメニュー -->
       <details>
         <summary>管理者向け</summary>
         <nav aria-label="管理者向けリンク">
-          <a href="#admin">管理画面</a>
-          <a href="#admin-register">管理者登録</a>
+          <a href="#admin">管理画面</a>  <!-- 登録済みの管理者の入口 -->
+          <a href="#admin-register">管理者登録</a>  <!-- 管理者になるための設定手順 -->
         </nav>
       </details>
     </footer>
-    <script type="module" src="/src/main.js"></script>
+    <script type="module" src="/src/main.js"></script>  <!-- ボタンの動きやデータの読み込みを開始 -->
   </body>
 </html>

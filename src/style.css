@@ -1,41 +1,46 @@
+/* 全画面で使う色と文字の設定です。「.」の後はHTMLのclass名、「#」の後はid名を指定します。 */
 :root {
-  font-family: system-ui, sans-serif;
-  color: #182b22;
-  background: #f4f7f1;
+  font-family: system-ui, sans-serif;  /* 端末標準のフォントを使う */
+  color: #182b22;  /* 本文の文字色 */
+  background: #f4f7f1;  /* ページ全体の背景色 */
   font-synthesis: none;
-  --green: #1e5b43;
-  --muted: #53645b;
-  --line: #dbe5dc;
+  --green: #1e5b43;  /* 主なボタンやリンク、目標を達成した日の棒に使う緑 */
+  --muted: #53645b;  /* 補足説明に使う落ち着いた文字色 */
+  --line: #dbe5dc;  /* 枠線や区切り線の色 */
 }
-* { box-sizing: border-box; }
-[hidden] { display: none !important; }
+* { box-sizing: border-box; }  /* 横幅に余白と枠線を含める */
+[hidden] { display: none !important; }  /* main.jsが隠した部分を画面に出さない */
 body { margin: 0; }
 a { color: var(--green); }
 button, input, select { font: inherit; }
-button, input, select { min-height: 44px; border-radius: 10px; }
+button, input, select { min-height: 44px; border-radius: 10px; }  /* ボタンや入力欄は指で押しやすい高さを確保 */
 button { cursor: pointer; }
-button:disabled { cursor: default; opacity: .55; }
-:focus-visible { outline: 3px solid #25836a; outline-offset: 3px; }
+button:disabled { cursor: default; opacity: .55; }  /* 操作できないボタンは薄く表示 */
+:focus-visible { outline: 3px solid #25836a; outline-offset: 3px; }  /* キーボードで選択中の場所を囲む */
+/* ページ上部のサイト名とログアウトボタンの配置です。 */
 .header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
+  justify-content: space-between;  /* サイト名を左端、メニューを右端に寄せる */
+  flex-wrap: wrap;  /* 画面に収まらないときは次の行に送る */
   gap: 4px 12px;
   min-height: 64px;
-  padding: 5px max(16px, calc((100vw - 960px) / 2));
+  padding: 5px max(16px, calc((100vw - 960px) / 2));  /* 本文の左右の位置にそろえる */
   background: #fff;
   border-bottom: 1px solid var(--line);
 }
+/* サイト名、矢印マーク、メニューの順に見た目を指定します。 */
 .brand { display: flex; align-items: center; gap: 9px; color: inherit; text-decoration: none; font-weight: 800; }
 .brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: #d8efaa; font-size: 22px; }
 nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .85rem; }
 nav a, .back { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; }
+/* 本文の最大幅は960px。スマホでは左右に16pxずつ余白を確保 */
 main { width: min(960px, calc(100% - 32px)); margin: 24px auto 48px; }
+/* 最下部の管理者向けリンクを折りたたむ部分です。 */
 .footer { width: min(960px, calc(100% - 32px)); margin: 0 auto 24px; color: var(--muted); font-size: .85rem; }
 .footer details { border-top: 1px solid var(--line); }
 .footer summary { padding: 13px 0; min-height: 44px; cursor: pointer; }
-.participant-preview {
+.participant-preview {  /* 管理者が利用者画面を見ていることを示す帯 */
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -48,110 +53,144 @@ main { width: min(960px, calc(100% - 32px)); margin: 24px auto 48px; }
   background: #e6f0e7;
   font-size: .9rem;
 }
-.hero {
-  padding: clamp(22px, 5vw, 46px);
-  border-radius: 22px;
-  color: #fff;
+.hero {  /* 表示名・ユーザーID・所属が載る緑の枠 */
+  padding: clamp(22px, 5vw, 46px);  /* 画面幅に応じて内側の余白を22〜46pxに調整 */
+  border-radius: 22px;  /* 四隅の丸み */
+  color: #fff;  /* 枠の中の文字は白 */
+  /* 右下を少し明るくした緑の背景 */
   background: radial-gradient(ellipse at bottom right, #397354, transparent 65%), #174633;
 }
 h1, h2, p { margin: 0; }
-h1 { font-size: clamp(1.65rem, 5vw, 2.65rem); line-height: 1.25; }
+h1 { font-size: clamp(1.65rem, 5vw, 2.65rem); line-height: 1.25; }  /* 大見出しの文字サイズを画面幅に合わせる */
 h2 { font-size: 1.15rem; margin-bottom: 12px; }
+/* 表示名が長い場合は途中で折り返す */
 .greeting { color: #d9efaf; font-weight: 700; margin-bottom: 8px; overflow-wrap: anywhere; }
 .team-line { margin-top: 10px; overflow-wrap: anywhere; }
+/* 入力欄や順位表などを囲む白い枠の共通設定 */
 .card { border: 1px solid var(--line); border-radius: 18px; padding: clamp(17px, 3vw, 25px); background: #fff; min-width: 0; }
-.auth { max-width: 470px; margin: 42px auto; }
+.auth { max-width: 470px; margin: 42px auto; }  /* ログインや管理者登録の枠を中央に配置 */
 .auth h1 { margin-bottom: 10px; }
 .auth form { margin: 20px 0 8px; }
+/* 管理者登録の操作ボタン、手順のリスト、設定用SQLの表示を整えます。 */
 .account-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; }
 .registration-steps { padding-left: 1.5em; }
 .registration-steps li + li { margin-top: 6px; }
 .registration-query { margin-top: 14px; font-size: .9rem; }
+/* SQLが長くても画面の幅に合わせて折り返す */
 .registration-query pre { padding: 10px; background: #f4f7f1; white-space: pre-wrap; overflow-wrap: anywhere; }
-form { display: grid; gap: 12px; }
+form { display: grid; gap: 12px; }  /* 入力欄の間隔 */
 label { display: grid; gap: 5px; font-size: .88rem; font-weight: 650; min-width: 0; }
+/* 入力欄と選択欄は、置かれた場所の横幅いっぱいに広げます。 */
 input, select { width: 100%; min-width: 0; border: 1px solid #bacbbf; color: inherit; background: #fff; padding: 8px 10px; font-size: 1rem; }
+/* 保存やログインなど主な操作は緑のボタン */
 .primary { color: #fff; background: var(--green); border: 1px solid var(--green); padding: 8px 14px; font-weight: 700; }
+/* ユーザー削除のボタンは赤い枠で区別 */
 .danger { color: #982124; background: #fff; border: 1px solid #982124; padding: 8px 14px; font-weight: 700; }
+/* ログアウトなどの控えめなボタン */
 .quiet { border: 0; color: var(--green); background: transparent; padding: 0 5px; }
+/* 記録日の選択と各欄の見出しは、空き幅に応じて横並びから折り返します。 */
 .date-bar, .section-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 14px; }
 .date-bar { margin: 16px 0; }
-.date-shortcuts { display: flex; gap: 6px; }
+.date-shortcuts { display: flex; gap: 6px; }  /* 今日と昨日のボタンの間隔 */
 .date-shortcuts button { border: 1px solid var(--line); background: white; color: inherit; padding: 0 12px; }
+/* 選択中の日付ボタンを黄緑色にする */
 .date-shortcuts [aria-pressed="true"] { background: #d8efaa; border-color: #a8cb79; font-weight: 700; }
 .date-label { display: flex; align-items: center; gap: 8px; }
+/* 広い画面では目標達成度と歩数入力を2列に配置します。スマホ用の指定はファイル末尾にあります。 */
 .dashboard-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .progress-summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; }
-.progress-summary strong { font-size: clamp(2rem, 8vw, 3rem); line-height: 1.2; }
+.progress-summary strong { font-size: clamp(2rem, 8vw, 3rem); line-height: 1.2; }  /* 1日の達成率を大きく表示 */
+/* 目標達成度の棒。下の3行でブラウザごとに背景と達成部分の色を指定します。 */
 progress { width: 100%; height: 12px; border: 0; border-radius: 10px; overflow: hidden; background: #e7eee7; color: var(--green); margin: 12px 0 8px; }
 progress::-webkit-progress-bar { background: #e7eee7; }
 progress::-webkit-progress-value { background: var(--green); }
 progress::-moz-progress-bar { background: var(--green); }
-.ranking { margin-top: 14px; }
+.ranking { margin-top: 14px; }  /* 各欄の上の間隔 */
+/* 順位はデータから表示するので、一覧の自動番号は非表示にします。 */
 .ranking-list { list-style: none; padding: 0; margin: 12px 0 0; }
+/* 1行を順位、チーム名、合計歩数の3列に分ける */
 .ranking-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px; border-top: 1px solid var(--line); }
-.ranking-list li.mine { background: #eff7e4; }
+.ranking-list li.mine { background: #eff7e4; }  /* 自分のチームの背景色 */
 .rank { min-width: 36px; color: var(--green); font-weight: 750; }
-.team-name, .member-name { overflow-wrap: anywhere; }
+.team-name, .member-name { overflow-wrap: anywhere; }  /* 長い名前が画面からはみ出すのを防ぐ */
 .team-detail { display: block; font-size: .8rem; color: var(--muted); }
-.muted { color: var(--muted); font-size: .9rem; }
-.feedback:not(:empty) { margin: 10px 0; }
+.muted { color: var(--muted); font-size: .9rem; }  /* 補足説明の色と大きさ */
+.feedback:not(:empty) { margin: 10px 0; }  /* メッセージがあるときだけ余白を確保 */
 .feedback, .notice { color: var(--green); font-size: .9rem; }
 .notice { background: #e6f0e7; padding: 12px; border-radius: 10px; margin-bottom: 15px; }
-.error { color: #982124; }
+.error { color: #982124; }  /* エラー時の文字色 */
 .admin-heading { margin-bottom: 15px; }
+/* 管理画面の参加者一覧。名前・チーム選択・保存ボタンを横に並べます。 */
 .member { display: grid; align-items: center; grid-template-columns: 1fr minmax(0, 1fr) auto; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 a.member-name { display: flex; align-items: center; min-height: 44px; font-weight: 700; }
+/* 個人の記録で前月ボタン、年月、次月ボタンを並べます。 */
 .member-month { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
 .member-month button { border: 1px solid var(--line); background: #fff; color: var(--green); padding: 0 10px; }
+/* 管理画面の記録日数・合計・平均は3列 */
 .step-statistics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 16px 0; }
 .step-statistics div { border-radius: 10px; background: #f4f7f1; padding: 9px; }
-.step-statistics dt { color: var(--muted); font-size: .8rem; }
+.step-statistics dt { color: var(--muted); font-size: .8rem; }  /* 項目名は小さく */
+/* 歩数などの値を太字で表示 */
 .step-statistics dd { margin: 4px 0 0; font-weight: 750; overflow-wrap: anywhere; }
+/* 利用者の月合計と累計は2列 */
 .step-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 0; }
+/* 日別の表は数字の幅をそろえる */
 .step-history { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .step-history th, .step-history td { text-align: left; border-top: 1px solid var(--line); padding: 9px 6px; }
-.step-history th:last-child, .step-history td:last-child { text-align: right; }
+.step-history th:last-child, .step-history td:last-child { text-align: right; }  /* 表の最後の列は右寄せ */
+/* 月の達成率と、棒グラフの色の説明を整えます。 */
 .chart-summary, .chart-legend { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; }
 .chart-summary strong { font-size: 1.1rem; color: var(--green); }
-.step-plot {
+.step-plot {  /* 1か月分の棒グラフ。数値はstep-chart.jsで計算 */
   position: relative;
   display: flex;
-  gap: clamp(1px, .4vw, 4px);
-  height: clamp(138px, 22vw, 195px);
-  margin: 22px 8px 32px 4.3em;
+  gap: clamp(1px, .4vw, 4px);  /* 棒と棒の間隔 */
+  height: clamp(138px, 22vw, 195px);  /* 高さは画面幅に合わせて138〜195pxに調整 */
+  margin: 22px 8px 32px 4.3em;  /* 左側に歩数、下側に日付の目盛りを置く余白 */
   font-size: .75rem;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
+  /* グラフの高さを4等分する補助線 */
   background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), #e6eee7 calc(25% - 1px) 25%);
   border-bottom: 1px solid #bacbbf;
 }
+/* 左上に目盛りの上限を表示 */
 .step-plot::before { content: attr(data-top); position: absolute; right: calc(100% + 6px); top: -.7em; }
+/* 目標歩数の位置に茶色い破線を引く */
 .step-plot::after { content: ''; position: absolute; inset: auto 0 var(--goal-height); border-top: 2px dashed #9a571c; pointer-events: none; }
+/* 日ごとの横幅をそろえ、棒を下から伸ばす */
 .step-column { flex: 1; position: relative; display: flex; align-items: end; }
 .step-column:first-child::before { content: '0'; position: absolute; right: calc(100% + 6px); bottom: -.55em; }
+/* 0歩でも3pxの印を残し、未入力の日と区別する */
 .step-bar { width: 100%; min-height: 3px; border-radius: 4px 4px 0 0; background: #9abaaa; }
-.step-bar.achieved { background: var(--green); }
+.step-bar.achieved { background: var(--green); }  /* 目標を達成した日の棒の色 */
+/* 棒の下の日付を中央にそろえる */
 .step-tick { position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); }
 .chart-legend { margin-bottom: 12px; font-size: .8rem; }
+/* グラフ下の凡例です。棒や目標線の色を変える場合は、ここの色もそろえます。 */
 .chart-legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
 .legend-hit::before { background: var(--green); }
 .legend-miss::before { background: #9abaaa; }
 .chart-legend .legend-goal::before { width: 18px; height: 0; border-top: 2px dashed #9a571c; vertical-align: middle; }
+/* 日別の表を開く見出し */
 #my-history summary { color: var(--green); font-size: .9rem; cursor: pointer; padding: 12px 0; }
 .visit-note { margin-top: 14px; }
+/* 出力期間の開始日、終了日、Excel出力ボタンを並べる */
 #export-form { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: end; margin-top: 14px; }
+/* 訪問状況を確認する欄の背景と余白 */
 #visit-panel { margin-top: 14px; padding: 12px; border-radius: 10px; background: #f4f7f1; }
 #visit-panel label { white-space: nowrap; }
 #visit-panel .muted { margin-top: 8px; font-size: .8rem; }
 .member-identity { min-width: 0; }
+/* 訪問の有無と最終訪問日を表示 */
 .member-visit { display: flex; gap: 4px 12px; flex-wrap: wrap; color: var(--muted); font-size: .82rem; }
-.member-visit .visited { color: var(--green); font-weight: 750; }
+.member-visit .visited { color: var(--green); font-weight: 750; }  /* 訪問した人の目印を緑の太字にする */
+/* スマホ向けの配置です。画面幅が570px以下のときだけ、次の指定が優先されます。 */
 @media (max-width: 570px) {
-  .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
-  .member { grid-template-columns: minmax(0, 1fr) auto; }
-  .member-name, .member-identity { grid-column: 1 / -1; }
-  #export-form { grid-template-columns: minmax(0, 1fr); }
-  #visit-panel label { display: grid; width: 100%; }
+  .dashboard-grid { grid-template-columns: minmax(0, 1fr); }  /* 歩数入力などを縦1列に並べる */
+  .member { grid-template-columns: minmax(0, 1fr) auto; }  /* チームの選択欄と保存ボタンは横並び */
+  .member-name, .member-identity { grid-column: 1 / -1; }  /* 名前と訪問状況は横幅いっぱいに表示 */
+  #export-form { grid-template-columns: minmax(0, 1fr); }  /* Excelの出力期間とボタンを縦に並べる */
+  #visit-panel label { display: grid; width: 100%; }  /* 訪問の確認日は見出しの下に入力欄を置く */
   #visit-status:not(:empty) { margin: 0; }
 }
