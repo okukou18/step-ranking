@@ -1,11 +1,17 @@
-import { googleHealth } from './google-health.js'  // Googleからの読み取り許可と自動取得
-import dialogHtml from './step-sync.html?raw'  // スマホ別の設定方法と同意欄
-import setupSql from '../supabase/migrations/20261215000100_step_sync.sql?raw'  // 管理者が一度だけ実行する初期設定
+import { googleHealth } from './google-health.js'  // Androidからの許可と取得
+import dialogHtml from './step-sync.html?raw'  // 利用者向けの設定画面と原本の作り方
+import setupSql from '../supabase/migrations/20261215000100_step_sync.sql?raw'  // 初めて連携を使う場合の受信設定
+import shortcutSql from '../supabase/migrations/20261215000300_shortcuts.sql?raw'  // 原本の共有と直接入力の停止
 
-export function stepSync(supabase, projectUrl, publicKey, editorUrl, onSaved) {
+const byId = id => document.getElementById(id)
+// iCloudのショートカットだけを開けるよう、読み書き両方でリンク先を限定します。
+const validLink = url => typeof url === 'string' && /^https:\/\/www\.icloud\.com\/shortcuts\/[a-zA-Z0-9]{32}$/.test(url)
+const needsReceiver = error => ['PGRST202', '42883'].includes(error?.code)
+const needsSharing = error => ['PGRST204', '42703'].includes(error?.code)
+
+export function stepSync(supabase, projectUrl, publicKey, editorUrl, yesterday, onSaved) {
   // このHTMLは同梱した固定の説明文です。利用者の入力やキーはHTMLに混ぜません。
   document.body.insertAdjacentHTML('beforeend', dialogHtml)
-  const byId = id => document.getElementById(id)
   const dialog = byId('sync-dialog')
   const google = googleHealth(supabase, onSaved)
   const state = byId('sync-state')
@@ -13,163 +19,265 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl, onSaved) {
   const revoke = byId('sync-revoke')
   const consent = byId('sync-agree')
   const feedback = byId('sync-feedback')
-  let version = 0  // 閉じた画面や別の人の通信結果を表示しないための番号
-  let key = ''
+  const check = byId('sync-check')
+  const legacy = byId('legacy-revoke')
+  const template = byId('shortcut-link')
+  const form = byId('shortcut-form')
+  const urlField = byId('shortcut-url')
+  let version = 0  // 画面を閉じた後や別アカウントの応答を無視するための番号
+  let checking = 0  // 確認中に再発行した場合は、古い確認結果を使いません。
+  let key = ''  // 個人のキーは発行直後の画面だけで使います。
   let android = /Android/i.test(navigator.userAgent)
+  let googleLoaded = false
+  const readLink = () => supabase.from('settings').select('shortcut_url').eq('id', true).single()
 
-  function platform(useAndroid) {  // 選んだ端末と手順、ボタン名をそろえる
+  // 片方の設定中にもう一方の説明を開いても、発行したキーや同意状態を保ちます。
+  function platform(useAndroid) {
     android = useAndroid
     byId('ios-choice').setAttribute('aria-pressed', String(!android))
     byId('android-choice').setAttribute('aria-pressed', String(android))
-    byId('ios-guide').hidden = android
-    byId('android-guide').hidden = !android
-    byId('copy-key').dataset.label = byId('copy-key').textContent = android ? 'Android用の設定をコピー' : '連携キーをコピー'
-    byId('platform-info').textContent = android
-      ? 'Android 14以降のヘルスコネクトを使います。自動送信は15以降の対応端末で利用できます。'
-      : '標準の「ショートカット」でヘルスケアの歩数を集計します。下に設定手順があります。'
-    byId('sync-value').value = ''
-    byId('sync-value').hidden = true
-    feedback.textContent = ''
-    byId('copy-url').textContent = '送信先をコピー'
-    byId('copy-public').textContent = '公開キーをコピー'
+    byId('direct-link').hidden = android
+    byId('google-panel').hidden = !android
+    if (android && !googleLoaded) {
+      googleLoaded = true
+      void google.show()
+    }
   }
 
-  function clear() {  // 端末のブラウザにはキーを保存しない
-    version++
+  function forgetKey() {  // 画面やコピー用の欄からキーを消します。
     key = ''
-    consent.disabled = consent.checked = false
+    byId('sync-value').value = ''
+    byId('sync-value').hidden = byId('sync-issued').hidden = true
+    consent.checked = false
     issue.disabled = true
-    byId('sync-issued').hidden = byId('sync-options').hidden = true
-    byId('sync-permission').hidden = false
-    platform(android)
-    state.textContent = ''
+    feedback.textContent = ''
   }
 
-  function showStatus(info) {  // ログインした本人にだけ表示する連携状況
+  function reset() {  // ログアウト・画面移動・閉じる操作の後は、個人ごとの状態を持ち越しません。
+    version++
+    checking++
+    google.reset()
+    googleLoaded = false
+    forgetKey()
+    busy(false)
+    state.textContent = byId('legacy-feedback').textContent = ''
+    byId('sync-options').hidden = byId('legacy-key').hidden = true
+    byId('sync-setup').hidden = byId('shortcut-setup').hidden = true
+    byId('sync-admin-error').textContent = byId('shortcut-status').textContent = ''
+    urlField.value = ''
+    form.querySelector('button').disabled = false
+    template.removeAttribute('href')
+    template.hidden = true
+    for (const element of dialog.querySelectorAll('details')) element.open = false
+    dialog.close()
+  }
+
+  function showStatus(info) {  // キーの発行と、歩数が実際に届いたことを分けて表示します。
     let label = '未連携'
     if (info) {
       const end = new Date(info.expires_at).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' })
       label = info.active ? 'キー発行済み（期限 ' + end + '）' : '期限切れです。再発行してください。'
-      label += info.last_day
-        ? '　' + info.last_day + (info.saved ? ' の歩数を取り込みました。' : ' は記録済みのため変更していません。')
-        : '　スマホからの送信はまだありません。'
+      // 古い送信が成功していても、今回の受け取りが済んだようには表示しません。
+      if (info.last_day === yesterday()) {
+        label += '　' + info.last_day + (info.saved ? ' の歩数を取り込みました。' : ' は記録済みです。')
+      } else if (info.active) {
+        label += '　昨日の送信は未確認です。'
+        if (info.last_day) label += ' 最終受信分 ' + info.last_day
+      }
     }
+    if (key && !info?.active) forgetKey()
     state.textContent = label
-    revoke.hidden = !info
-    revoke.disabled = false
-    issue.textContent = info ? '連携キーを再発行' : '連携キーを発行'
+    byId('legacy-key').hidden = !info?.active
+    revoke.hidden = byId('stop-info').hidden = !info
+    byId('first-sync').hidden = !!info?.active
+    byId('ios-guide').hidden = !info?.active
+    byId('install-title').textContent = key ? '2　ショートカットを追加' : 'ショートカットの追加方法'
+    byId('run-title').textContent = key ? '3　送信と確認' : '送信と確認'
     byId('sync-options').hidden = false
+    byId('sync-permission').hidden = !!key
+    issue.textContent = info ? '連携キーを再発行' : '連携キーを発行'
+    byId('key-title').textContent = info ? 'キーを紛失した場合の再発行' : '1　連携キーを発行'
+    // 連携済みの人には送信結果を先に見せ、再発行は下に移します。
+    const permission = byId('sync-permission')
+    if (info?.active && permission.previousElementSibling !== byId('ios-guide')) byId('ios-guide').after(permission)
+    if (!info?.active && permission.previousElementSibling) byId('sync-options').prepend(permission)
   }
 
-  // 管理画面では未設定のときだけ準備手順を表示。利用者の画面では手入力を妨げません。
-  async function check(admin = false) {
-    const request = version
+  function busy(value) {  // 発行と解除を同時に押せないようにします。
+    revoke.disabled = legacy.disabled = consent.disabled = check.disabled = value
+    issue.disabled = value || !consent.checked
+  }
+
+  async function refresh(manualCheck = false) {  // 画面に戻ったときにも、発行したキーを消さずに受信結果を確認
+    if (!dialog.open || consent.disabled) return
+    const request = ++checking
+    check.disabled = true
     const { data, error } = await supabase.rpc('step_sync_status')
-    if (request !== version) return
-    const missing = error?.code === 'PGRST202' || error?.code === '42883'
-    if (admin) {
-      byId('sync-setup').hidden = !missing
-      if (!missing) return
-      const url = editorUrl(setupSql.replace(/^\s*--.*$/gm, ''))  // 長いリンクを避けるため説明だけ省く
-      byId('sync-setup-link').hidden = !url
-      if (url) byId('sync-setup-link').href = url
-      byId('sync-sql').textContent = setupSql
-    } else if (error) {
-      state.textContent = missing
-        ? '管理者による初期設定が必要です。今は手入力をお使いください。'
+    if (request !== checking) return
+    check.disabled = false
+    if (error) {
+      state.textContent = needsReceiver(error) ? '管理者による受信設定を待っています。'
         : '連携状況を取得できません。通信を確認して開き直してください。'
-    } else showStatus(data)
+      if (manualCheck) feedback.textContent = state.textContent
+      return
+    }
+    showStatus(data)
+    if (manualCheck) {
+      feedback.textContent = ''
+      if (data?.last_day === yesterday()) onSaved()
+      state.scrollIntoView({ block: 'center' })
+    }
   }
 
-  function open() {
-    google.reset()
-    clear()
+  async function loadTemplate() {  // 原本が未登録でもショートカットを自分で設定できます。
+    const request = version
+    const { data, error } = await readLink()
+    if (request !== version) return
+    if (validLink(data?.shortcut_url)) {
+      template.href = data.shortcut_url
+      template.hidden = false
+    } else {
+      byId('no-template').hidden = false
+      byId('no-template').textContent = error && !needsSharing(error)
+        ? 'リンクを読み込めません。通信を確認し、開き直してください。'
+        : '共有リンクはまだありません。管理者に確認するか、下の作り方で準備できます。'
+    }
+  }
+
+  function open(returning = false) {
+    // Googleから戻った場合は、認可の結果を受け取る処理が状態確認を担当します。
+    googleLoaded = returning
+    platform(returning || android)
+    byId('no-template').hidden = true
     state.textContent = '連携状況を確認しています…'
     dialog.showModal()
     dialog.scrollTop = 0
-    void check()
+    void refresh()
+    void loadTemplate()
   }
-  document.querySelectorAll('.open-sync').forEach(button => button.onclick = () => {
-    open()
-    void google.show()
-  })
+  document.querySelectorAll('.open-sync').forEach(button => button.onclick = () => open())
   byId('sync-close').onclick = () => dialog.close()
-  dialog.onclose = () => {
-    google.reset()
-    clear()
-  }
+  // 直接閉じた場合だけ状態を消します。画面移動直後に届いた古いclose通知は無視します。
+  dialog.onclose = () => { if (!dialog.open && !byId('dashboard').hidden) reset() }
   byId('ios-choice').onclick = () => platform(false)
   byId('android-choice').onclick = () => platform(true)
   consent.onchange = () => { issue.disabled = !consent.checked }
+  check.onclick = () => refresh(true)
 
-  async function update(remove) {
+  async function update(remove) {  // 旧Androidアプリも同じキーを使うため、両方の画面に解除ボタンがあります。
     if (!remove && !consent.checked) return
-    if (!revoke.hidden && !confirm(remove ? 'スマホからの送信を停止しますか？' : '古い連携キーは使えなくなります。再発行しますか？')) return
-    const request = ++version
-    issue.disabled = revoke.disabled = consent.disabled = true
-    feedback.textContent = '処理中…'
+    if (!revoke.hidden && !confirm(remove ? 'ショートカットと旧アプリからの送信を停止しますか？ 過去の歩数は残ります。' : '古いキーでの送信は停止します。再発行しますか？')) return
+    const request = ++checking
+    busy(true)
+    const message = android ? byId('legacy-feedback') : feedback
+    message.textContent = '処理中…'
     const { data, error } = await supabase.rpc(remove ? 'revoke_step_sync' : 'create_step_sync')
-    if (request !== version) return
-    consent.disabled = revoke.disabled = false
-    issue.disabled = !consent.checked
-    if (error) {
-      feedback.textContent = '処理を確認できませんでした。連携画面を開き直してください。'
+    if (request !== checking) return
+    busy(false)
+    if (error || (!remove && !data)) {
+      message.textContent = '処理を確認できませんでした。連携画面を開き直してください。'
       return
     }
-    clear()
+    forgetKey()
     if (remove) {
       showStatus(null)
-      state.textContent = '連携を解除しました。'
+      state.textContent = message.textContent = '連携キーを無効にしました。'
     } else {
-      key = data  // 発行直後だけ、本人が自分のスマホにコピーできる
-      byId('sync-options').hidden = byId('sync-issued').hidden = revoke.hidden = false
+      key = data  // このキーは共有リンク、端末の保存領域、ログには含めません。
+      byId('sync-issued').hidden = revoke.hidden = byId('legacy-key').hidden = false
+      byId('ios-guide').hidden = byId('stop-info').hidden = false
+      byId('install-title').textContent = '2　ショートカットを追加'
+      byId('run-title').textContent = '3　送信と確認'
       byId('sync-permission').hidden = true
-      state.textContent = 'ユーザーID ' + key.split('-')[0] + ' のキーを発行しました。下の手順で設定してください。'
+      byId('install-guide').open = true
+      state.textContent = 'ユーザーID ' + key.split('-')[0] + ' のキーを発行しました。'
+      byId('legacy-feedback').textContent = ''
     }
   }
   issue.onclick = () => update(false)
-  revoke.onclick = () => update(true)
+  revoke.onclick = legacy.onclick = () => update(true)
 
-  async function copy(text, button) {  // クリップボードが使えない端末では手動でコピーできるようにする
+  // 初期設定が足りない場合だけ該当するSQLを表示。既存の連携を作り直さずに更新できます。
+  async function checkAdmin() {
     const request = version
-    const field = byId('sync-value')
-    field.hidden = true
-    field.value = ''
-    try {
-      await navigator.clipboard.writeText(text)
-      if (request !== version) return
-      if (!button.dataset.label) button.dataset.label = button.textContent
-      const label = button.dataset.label
-      button.textContent = 'コピーしました'
-      clearTimeout(button.restoreTimer)
-      button.restoreTimer = setTimeout(() => {
-        if (button.textContent === 'コピーしました') button.textContent = label
-      }, 1600)
-    } catch {
-      if (request !== version || !dialog.open) {
-        if (button.id === 'copy-sql') button.textContent = '下のSQLを選択してコピーしてください'
-        return
-      }
-      field.hidden = false
-      field.value = text
-      field.focus()
-      field.select()
-      feedback.textContent = '選択した文字を長押ししてコピーしてください。'
+    const [receiver, sharing] = await Promise.all([supabase.rpc('step_sync_status'), readLink()])
+    if (request !== version) return
+    const sql = [needsReceiver(receiver.error) && setupSql, needsSharing(sharing.error) && shortcutSql].filter(Boolean).join('\n')
+    byId('sync-setup').hidden = !sql
+    if (sql) {
+      const url = editorUrl(sql.replace(/^\s*--.*$/gm, ''))  // 長いリンクを避けるため説明だけ省略
+      byId('sync-setup-link').hidden = !url
+      if (url) byId('sync-setup-link').href = url
+      byId('sync-sql').textContent = sql
+    }
+    if ((receiver.error && !needsReceiver(receiver.error)) || (sharing.error && !needsSharing(sharing.error))) {
+      byId('sync-admin-error').textContent = '歩数連携の設定が確認できません。ページを更新してください。'
+    }
+    if (!receiver.error && !sharing.error && byId('shortcut-setup').hidden) {
+      urlField.value = sharing.data.shortcut_url ?? ''
+      byId('shortcut-setup').hidden = false
     }
   }
-  byId('copy-sql').onclick = event => copy(setupSql, event.currentTarget)
-  byId('copy-key').onclick = event => copy(android ? JSON.stringify({ sync_key: key, apikey: publicKey }) : key, event.currentTarget)
-  byId('copy-public').onclick = event => copy(publicKey, event.currentTarget)
-  byId('copy-url').onclick = event => copy(new URL('/rest/v1/rpc/receive_step_total', projectUrl).href, event.currentTarget)
+
+  form.onsubmit = async event => {  // 表示上の制限に加え、管理者かどうかはSupabaseでも確認します。
+    event.preventDefault()
+    const message = byId('shortcut-status')
+    const submit = form.querySelector('button')
+    if (byId('admin').hidden || submit.disabled) return
+    const link = urlField.value.trim()
+    if (link && !validLink(link)) {
+      message.textContent = '「iCloudリンクをコピー」で取得したショートカットのURLを貼ってください。'
+      return
+    }
+    const request = version
+    submit.disabled = true
+    message.textContent = '保存中…'
+    const { error } = await supabase.from('settings').update({ shortcut_url: link || null })
+      .eq('id', true).select('shortcut_url').single()
+    if (request !== version) return
+    submit.disabled = false
+    message.textContent = error ? '保存できませんでした。権限と通信を確認してください。'
+      : link ? '共有リンクを保存しました。' : '配布を停止しました。'
+  }
+
+  async function copy(text, button, field) {  // コピーできない端末では文字を選択して表示します。
+    const request = version
+    if (!text) return
+    if (field) field.hidden = true
+    const label = button.textContent
+    button.disabled = true
+    try {
+      await navigator.clipboard.writeText(text)
+      button.textContent = 'コピーしました'
+    } catch {
+      if (request !== version || (button.id === 'copy-key' && text !== key)) return
+      if (field) {
+        field.hidden = false
+        field.value = text
+        field.focus()
+        field.select()
+      }
+      button.textContent = '下の文字を選択してコピーしてください'
+    } finally {
+      setTimeout(() => { button.textContent = label; button.disabled = false }, 1800)
+    }
+  }
+  byId('copy-sql').onclick = event => copy(byId('sync-sql').textContent, event.currentTarget)
+  byId('copy-key').onclick = event => copy(key, event.currentTarget, byId('sync-value'))
+
+  // 作り方を2か所に表示。原本に使う公開情報と、個人の連携キーは別々に扱います。
+  const endpoint = new URL('/rest/v1/rpc/receive_step_total', projectUrl)
+  dialog.querySelector('.sync-host').textContent = endpoint.host
+  for (const id of ['participant-recipe', 'admin-recipe']) {
+    const target = byId(id)
+    target.append(byId('recipe').content.cloneNode(true))
+    const field = target.querySelector('textarea')
+    target.querySelector('.copy-url').onclick = event => copy(endpoint.href, event.currentTarget, field)
+    target.querySelector('.copy-public').onclick = event => copy(publicKey, event.currentTarget, field)
+  }
 
   return {
-    checkAdmin: () => check(true),
-    resume: userId => google.resume(userId, open),
-    reset() {
-      google.reset()
-      dialog.close()
-      clear()
-      byId('sync-setup').hidden = true
-    },
+    checkAdmin, reset, refresh,
+    resume: userId => google.resume(userId, () => open(true)),  // Googleから戻った端末ではAndroid側を表示
   }
 }

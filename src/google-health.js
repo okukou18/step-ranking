@@ -21,7 +21,7 @@ let returned = readReturn()
 const results = {
   saved: 'の歩数を取り込みました。「昨日」で確認できます。',
   existing: 'は記録済みのため、歩数を変更していません。',
-  empty: 'の歩数がGoogle Healthにありません。同期を確認してから、もう一度お試しください。',
+  empty: ' は未取得です。Google Health に歩数がありません。同期を確認してから、もう一度お試しください。',
   retry: 'の歩数を取得できませんでした。Googleの設定や接続を確認してください。',
   pending: '初回の取り込みを待っています。',
 }
@@ -40,7 +40,6 @@ export function googleHealth(supabase, onSaved) {
     status.textContent = ''
     consent.checked = false
     connect.disabled = true
-    byId('direct-link').open = false
     byId('google-panel').querySelector('details').open = false
   }
 

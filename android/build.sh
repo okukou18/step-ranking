@@ -25,5 +25,5 @@ if [[ -n "${ECJ_JAR:-}" ]]; then compiler=(java -jar "$ECJ_JAR"); fi
 "$tools/apksigner" sign --ks "$STEP_KEYSTORE" --ks-pass "file:$STEP_PASS_FILE" \
     --v4-signing-enabled false --out "$work/step-sync.apk" "$work/aligned.apk"
 "$tools/apksigner" verify --verbose --print-certs "$work/step-sync.apk"
-cp "$work/step-sync.apk" ../public/step-sync.apk
-sha256sum ../public/step-sync.apk
+# 旧版の検証専用です。公開サイトにはコピーしません。
+sha256sum "$work/step-sync.apk"

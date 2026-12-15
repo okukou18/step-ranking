@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 
-test('歩数連携は本人の前日分だけを追加し、手入力や再送を上書きしない', async t => {
+test('連携だけで本人の前日分を保存し、既存の歩数を維持。配布リンクは管理者だけが更新', async t => {
   const db = new PGlite()
   t.after(() => db.close())
   const load = async name => db.exec(await readFile('supabase/' + name, 'utf8'))
@@ -41,7 +41,26 @@ test('歩数連携は本人の前日分だけを追加し、手入力や再送�
   await load(migration)
   await load(migration)  // 初期設定を二度実行しても使える
 
+  // 過去の記録と旧サイトの直接書き込み権限が残る環境から移行します。
+  await db.exec(`insert into public.steps(user_id, day, step_count) values ('${user(2)}', ${yesterday}, 0);
+    insert into public.admins(user_id) values ('${user(2)}');
+    grant insert, update on public.steps to authenticated;`)
+  const upgrade = 'migrations/20261215000300_shortcuts.sql'
+  await load(upgrade)
+  await load(upgrade)  // 2度実行しても記録を消さず、権限も復活しません。
+  const link = 'https://www.icloud.com/shortcuts/' + 'a'.repeat(32)
+  const setLink = url => db.query('update public.settings set shortcut_url = $1 returning shortcut_url', [url])
+  await login(2)
+  await assert.rejects(setLink(link + '?key=private'), { code: '23514' })
+  await assert.rejects(setLink(link.replace('icloud.com', 'example.com')), { code: '23514' })
+  await setLink(link)
+  await login(1)
+  assert.equal((await setLink(null)).rows.length, 0)  // 一般参加者が配布停止を試みても対象の行がありません。
+  assert.equal(await value('select shortcut_url from public.settings'), link)
+  assert.equal(await value(`select has_table_privilege('authenticated','public.steps','INSERT, UPDATE')`), false)
+  await refused(db.exec('insert into public.steps(user_id,day,step_count) values(auth.uid(),' + yesterday + ',5)'))
   await phone()
+  await refused(setLink(null))
   for (const sql of [status, create, revoke, 'select * from public.step_sync_links']) await refused(value(sql))
   await login(1)
   await refused(value('select * from public.step_sync_links'))
@@ -54,7 +73,7 @@ test('歩数連携は本人の前日分だけを追加し、手入力や再送�
   assert.equal(await value(status), null)
   await value(revoke)  // 別の人の連携には影響しない
   const second = await value(create)
-  await db.exec('insert into public.steps (user_id,day,step_count) values(auth.uid(),' + yesterday + ',0)')
+  await setLink(null)  // 管理者は配布停止が可能
 
   // 古いキー・不正な値・昨日以外の日付を拒否します。
   await phone()
@@ -64,17 +83,17 @@ test('歩数連携は本人の前日分だけを追加し、手入力や再送�
     await assert.rejects(send(first, 2, day), { code: '22023' })
   }
 
-  // 自動取り込みは最初の値を保ちます。本人は後から修正できます。
+  // 自動取り込みは最初の値を保ち、本人も直接は上書きできません。
   await send(first, 1234)
   await send(first, 1000)
   await send(second, 9999)
   await login(1)
   assert.equal(await getSteps(), 1234)
   assert.equal((await value(status)).saved, true)
-  await db.exec('update public.steps set step_count=456 where day=' + yesterday)
+  await refused(db.exec('update public.steps set step_count=456 where day=' + yesterday))
   await value(revoke)
   assert.equal(await value(status), null)
-  assert.equal(await getSteps(), 456)
+  assert.equal(await getSteps(), 1234)
   await phone()
   await refused(send(first, 20))
 

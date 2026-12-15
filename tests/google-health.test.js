@@ -42,6 +42,8 @@ test('Google Healthの権限、前日の集計、二重登録防止、定期実�
     .replace(/^create extension .*;$/gm, '')
   await db.exec(migration)
   await db.exec(migration)
+  // 共有設定を追加し、利用者が歩数を直接変更できない状態でテストします。
+  await db.exec(await readFile('supabase/migrations/20261215000300_shortcuts.sql', 'utf8'))
   const job = migration.split('$job$')[1].replace("(now() at time zone 'Asia/Tokyo')::time", "time '07:00'")
   await db.exec(job)
   assert.equal(await value('select count(*)::int from test_posts'), 0)
@@ -78,7 +80,10 @@ test('Google Healthの権限、前日の集計、二重登録防止、定期実�
   assert.equal(await save(link, 4567), 'saved')
   await login(userA)
   assert.equal(await value('select step_count from public.steps'), 1234)
-  await db.exec('update public.steps set step_count = 0')
+  await denied(db.exec('update public.steps set step_count = 0'))
+  // 過去に記録された0歩をテストデータとして用意し、その後の再連携でも保たれるか確認します。
+  await db.exec('reset role; update public.steps set step_count = 0')
+  await login(userA)
   await disconnect()
   assert.equal(await status(), null)
   await db.exec('set role service_role')

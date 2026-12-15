@@ -16,7 +16,7 @@
       <symbol id="lock-icon" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
       <symbol id="eye-icon" viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12 12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
       <symbol id="chart-icon" viewBox="0 0 24 24"><path d="M3 4v17h18M8 16v-4m5 4V5m5 11V9" stroke-width="2.3"/></symbol>
-      <symbol id="edit-icon" viewBox="0 0 24 24"><path d="M13 5H6a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-6M9 15l1-4 9-9 3 3-9 9z"/></symbol>
+      <symbol id="calendar-icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></symbol>
       <symbol id="rank-icon" viewBox="0 0 24 24"><path d="M6 3h12v6a6 6 0 0 1-12 0zM6 5H2q0 6 5 6m11-6h4q0 6-5 6m-5 4v5m-5 1h10"/></symbol>
       <symbol id="sync-icon" viewBox="0 0 24 24"><path d="M3 11a9 9 0 0 1 16-5l2 2m0-5v5h-5m5 5a9 9 0 0 1-16 5l-2-2m0 5v-5h5"/></symbol>
     </svg>
@@ -48,7 +48,7 @@
         </div>
         <div class="login-panel">
         <h1 id="auth-title">ログイン</h1>
-        <p id="auth-help" class="muted">歩数を記録して、チームの順位を確認できます。</p>
+        <p id="auth-help" class="muted">毎日の歩数とチームの順位を確認できます。</p>
         <form id="auth-form">  <!-- 入力した情報をまとめて送る部分 -->
           <!-- 新規登録のときだけ表示名を入力する（最大50文字） -->
           <label id="name-label" hidden>表示名<input name="displayName" maxlength="50" autocomplete="nickname" disabled></label>
@@ -80,7 +80,7 @@
           <div><p id="greeting"></p><p id="account-number" class="muted"></p></div>
           <button type="button" class="team-link" data-jump="teams"><svg class="icon" aria-hidden="true"><use href="#rank-icon"/></svg><span id="my-team"></span></button>
         </div>
-        <div class="date-bar">  <!-- ここで選んだ日が歩数の入力と順位の基準になる -->
+        <div class="date-bar">  <!-- ここで選んだ日が歩数と順位の基準になる -->
           <div class="date-shortcuts">
             <button id="today" type="button">今日</button>
             <button id="yesterday" type="button">昨日</button>
@@ -93,7 +93,7 @@
           <section class="card goal-card" aria-labelledby="progress-title">
             <div class="goal-body">
               <div>
-                <h2 id="day-caption">今日の歩数</h2>
+                <h2 id="day-caption">昨日の歩数</h2>
                 <p class="day-count"><strong id="day-total">—</strong><span id="day-unit" hidden> 歩</span></p>
                 <p id="goal-label"></p>
                 <p id="step-summary" class="sr-only"></p>
@@ -114,16 +114,12 @@
             </dl>
             <p id="step-totals-status" class="feedback" role="status"></p>
           </section>
-          <!-- 歩数の入力と修正に使う欄です。送信後の処理はmain.jsの「stepsForm」を参照します。 -->
+          <!-- 連携設定はここからもスマホの下部メニューからも開けます。 -->
           <section class="card entry-card" aria-labelledby="record-title">
-            <h2 id="record-title"><svg class="icon" aria-hidden="true"><use href="#edit-icon"/></svg>歩数を記録</h2>
-            <form id="steps-form">
-              <!-- 0から100万までの整数を受け付ける。空欄では保存できない -->
-              <label><span class="sr-only">選択日の歩数</span><input name="count" type="number" min="0" max="1000000" step="1" inputmode="numeric" placeholder="例 7500" required></label>
-              <button class="primary" type="submit">歩数を保存</button>
-            </form>
-            <p id="steps-status" class="feedback" role="status"></p>  <!-- 保存できたかどうかをここで通知 -->
-            <button class="open-sync quiet" type="button"><svg class="icon" aria-hidden="true"><use href="#sync-icon"/></svg>スマホの歩数を連携する<span aria-hidden="true">›</span></button>
+            <h2 id="record-title"><svg class="icon" aria-hidden="true"><use href="#sync-icon"/></svg>歩数の自動連携</h2>
+            <p id="sync-caption" class="muted"></p>
+            <button class="open-sync primary" type="button">歩数連携を設定・確認</button>
+            <p id="steps-status" class="feedback" role="status"></p>
           </section>
         </div>
         <!-- 選択した月のグラフと日別の表。計算方法はsrc/step-chart.jsにあります。 -->
@@ -154,7 +150,7 @@
         <p class="muted visit-note">ログイン中にサイトを開いた日は、管理者が確認できます。</p>
         <!-- スマホで親指が届く位置に移動ボタンを置きます。 -->
         <nav id="mobile-nav" aria-label="利用者メニュー">
-          <button type="button" data-jump="dashboard"><svg class="icon" aria-hidden="true"><use href="#edit-icon"/></svg>記録</button>
+          <button type="button" data-jump="dashboard"><svg class="icon" aria-hidden="true"><use href="#calendar-icon"/></svg>記録</button>
           <button type="button" data-jump="my-trend"><svg class="icon" aria-hidden="true"><use href="#chart-icon"/></svg>グラフ</button>
           <button type="button" data-jump="teams"><svg class="icon" aria-hidden="true"><use href="#rank-icon"/></svg>順位</button>
           <button type="button" class="open-sync"><svg class="icon" aria-hidden="true"><use href="#sync-icon"/></svg>歩数連携</button>
@@ -202,10 +198,35 @@
           <a class="back" href="#participant">利用者画面を見る</a>
         </div>
         <p id="admin-status" class="feedback" role="status"></p>  <!-- 管理操作の結果を表示 -->
+        <!-- 連携に必要な窓口がまだない場合だけ、管理者に準備方法を案内します。 -->
+        <section id="sync-setup" class="card" hidden>
+          <h2>歩数連携の初期設定</h2>
+          <p>ショートカットの共有と、歩数の直接入力を停止するための設定です。下のリンクを開いて「Run」を押し、成功したらこのページを更新してください。保存済みの歩数は残ります。</p>
+          <a id="sync-setup-link" class="back" target="_blank" rel="noopener noreferrer">Supabase で歩数連携のSQLを開く</a>
+          <details class="registration-query">
+            <summary>リンクで開けないときは設定用SQLを表示</summary>
+            <button type="button" id="copy-sql" class="primary">SQLをコピー</button>
+            <pre id="sync-sql"></pre>
+          </details>
+        </section>
+        <!-- 同じショートカットを全員に配れるよう、個人のキーを入れる前の共有リンクだけを保存します。 -->
+        <details class="card" id="shortcut-setup" hidden>
+          <summary>iPhone｜ショートカットの配布設定</summary>
+          <p>管理者のiPhoneで一度だけ原本を作ります。個人の連携キーは入れず、送信先が下の手順と一致することを確認してください。</p>
+          <div id="admin-recipe"></div>
+          <p>原本の「共有」から「iCloudリンクをコピー」を選び、下に貼り付けます。</p>
+          <form id="shortcut-form">
+            <label>参加者に配るリンク<input id="shortcut-url" type="url" placeholder="https://www.icloud.com/shortcuts/…" autocomplete="off" spellcheck="false"></label>
+            <p class="muted">空欄で保存すると配布を停止します。追加済みのショートカットは残ります。</p>
+            <button type="submit" class="primary">共有リンクを保存</button>
+          </form>
+          <p id="shortcut-status" class="feedback" role="status"></p>
+        </details>
+        <p id="sync-admin-error" class="feedback" role="alert"></p>
         <!-- 外部サービス経由の歩数連携を使いたい場合の初期設定です。 -->
         <details class="card" id="google-setup">
-          <summary>Google Health 連携の設定</summary>
-          <p>専用アプリを使わずに、Googleに同期済みの歩数を取り込むための設定です。従来の連携と手入力はそのまま使えます。</p>
+          <summary>Android｜Google Health 連携の設定</summary>
+          <p>専用アプリを使わずに、Googleに同期済みの歩数を取り込むための設定です。</p>
           <ol>
             <li><a href="https://github.com/okukou18/step-ranking/blob/main/docs/google-health.md" target="_blank" rel="noopener noreferrer">初期設定の手順を開く</a>。Google Cloudで連携用のIDとシークレットを作り、SupabaseのSecretsに登録します。</li>
             <li>下のボタンでプログラムをコピーし、SupabaseのEdge Functionsに <code>google-health</code> として登録します。
@@ -218,17 +239,6 @@
           <textarea id="google-copy-text" aria-label="手動でコピーする内容" readonly hidden></textarea>
           <p>参加者に案内する前に、利用者画面の「歩数連携」からご自身の端末で取り込みを確認してください。</p>
         </details>
-        <!-- 連携に必要な窓口がまだない場合だけ、管理者に準備方法を案内します。 -->
-        <section id="sync-setup" class="card" hidden>
-          <h2>歩数連携の初期設定</h2>
-          <p>従来の方法で端末から送信する場合だけ必要です。Google Health のみ使う場合は不要です。下のリンクで「Run」を押し、このページを更新してください。</p>
-          <a id="sync-setup-link" class="back" target="_blank" rel="noopener noreferrer">Supabase で歩数連携のSQLを開く</a>
-          <details class="registration-query">
-            <summary>リンクで開けないときは設定用SQLを表示</summary>
-            <button type="button" id="copy-sql" class="primary">SQLをコピー</button>
-            <pre id="sync-sql"></pre>
-          </details>
-        </section>
         <!-- 管理者が長い一覧をスクロールせず目的の欄を開けるようにします。 -->
         <nav class="admin-jumps" aria-label="管理画面内の移動">
           <button type="button" data-jump="team-title">チーム</button>

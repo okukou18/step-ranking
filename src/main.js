@@ -16,19 +16,19 @@ const tokyoDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' })
 const monthFormat = new Intl.DateTimeFormat('ja-JP', { year: 'numeric', month: 'long', timeZone: 'UTC' })
 const adminMemberPath = '#admin/member/'  // 末尾にユーザーIDを付けると個人の記録が開く
 const dateField = byId('date')  // 利用者が選んだ記録日
-const stepsForm = byId('steps-form')  // 歩数の入力欄と保存ボタンをまとめた部分
-const stepsButton = stepsForm.querySelector('button')  // 「歩数を保存」ボタン
 const authForm = byId('auth-form')  // ログインと新規登録で共用する入力欄
-const countField = stepsForm.elements.count  // 入力した歩数を読み取る場所
 
 const projectUrl = import.meta.env.VITE_SUPABASE_URL  // 接続先のURL
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY  // ブラウザで使える公開キー
 // 両方の設定がある場合に接続を準備
 const supabase = projectUrl && publishableKey ? createClient(projectUrl, publishableKey) : null
 
-const sync = supabase && stepSync(supabase, projectUrl, publishableKey, supabaseSqlEditorUrl, () => {
-  // 入力途中の歩数は消さず、保存の確認ができたときだけ合計やグラフを読み直します。
-  if (user && !byId('dashboard').hidden && !savingSteps && !editingSteps) void render()
+const sync = supabase && stepSync(supabase, projectUrl, publishableKey, supabaseSqlEditorUrl, yesterday, () => {
+  // 連携の結果を確認したら、対象日の歩数・達成率・順位をまとめて更新します。
+  if (user && !byId('dashboard').hidden) {
+    dateField.value = yesterday()
+    dateChanged()
+  }
 })
 const idle = idleTimer(() => void timeoutLogout())
 let signingIn = false  // パスワードを入力したログインと、ページ再読み込みによる復帰を区別する
@@ -39,9 +39,7 @@ let isAdmin = false  // 管理者と確認できたときだけtrueになる
 let signup = false  // trueなら新規登録、falseならログイン
 let registrationId  // 同じ登録の再送かどうかを見分ける番号
 let screenRequest = 0  // 日付や画面を切り替えるたびに増える読み込み番号
-let editingSteps = false  // 手入力中の内容を自動取得で消さないための印
-let savingSteps = false  // 保存ボタンの連打による二重送信を防ぐ
-let loadedDay = null  // 歩数の読み込みが終わった日付
+
 let memberMonth = null  // 管理者が確認している年月
 let viewedMember = null  // 詳細画面で開いている参加者
 let deletingMember = false  // 削除の処理中かどうか
@@ -95,13 +93,6 @@ function updateDateButtons() {  // 選択した日付に合わせてボタンの
   dateField.max = today()  // 明日以降は入力できないようにする
   byId('today').setAttribute('aria-pressed', String(dateField.value === today()))
   byId('yesterday').setAttribute('aria-pressed', String(dateField.value === yesterday()))
-}
-
-function updateStepsForm() {  // 入力欄と保存ボタンの使える状態をそろえる
-  // 別の日を読み込み中、または保存中なら操作を止める
-  const unavailable = loadedDay !== dateField.value || savingSteps
-  stepsButton.disabled = unavailable
-  countField.disabled = unavailable
 }
 
 // チームの順位はSupabaseの「team_ranking」で決まります。ここでは受け取った順に表示します。
@@ -164,14 +155,10 @@ async function loadStepTotals(request, userId, day) {
   }
 }
 
-// 利用者のダッシュボード。ログイン直後、記録日を変えたとき、歩数を保存した後に呼び出します。
+// 利用者のダッシュボード。ログイン直後、記録日を変えたとき、歩数の連携後に呼び出します。
 async function loadDashboard(request) {
   updateDateButtons()
-  editingSteps = false
-  loadedDay = null  // 読み込みが終わるまで誤った日付での保存を防ぐ
-  updateStepsForm()
   // 前に選んだ日の歩数・達成度・順位をいったん消す
-  countField.value = ''
   byId('percent').textContent = '—'
   byId('progress').value = 0
   byId('goal-ring').style.setProperty('--filled', '0%')
@@ -183,6 +170,10 @@ async function loadDashboard(request) {
   byId('ranking-list').replaceChildren()
   byId('ranking-empty').hidden = true
   const day = dateField.value  // 集計の基準となる日付
+  // 今日の合計がまだ届いていない理由を、日付の切り替えに合わせて案内します。
+  byId('sync-caption').textContent = day === today()
+    ? '今日の歩数は、明日の連携で取り込みます。'
+    : 'スマホから昨日の合計歩数を取り込みます。'
   const validDay = dateField.validity.valid  // 空欄や未来の日付を確認
   const userId = user.id  // Supabaseが本人を識別する内部ID
   byId('my-trend').hidden = true
@@ -195,7 +186,7 @@ async function loadDashboard(request) {
     // 本人の表示名、所属とユーザーID
     supabase.from('profiles').select('display_name,team_id,user_number').eq('id', userId).single(),
     supabase.from('settings').select('daily_goal').eq('id', true).single(),  // 全員共通の一日目標
-    // 選択した日の自分の歩数。未入力なら記録はなし
+    // 選択した日の自分の歩数。未取得なら記録はなし
     supabase.from('steps').select('step_count').eq('user_id', userId).eq('day', day).maybeSingle(),
     supabase.rpc('team_ranking', { selected_day: day }),  // 選択日の全チームの順位
   ])).map(result)
@@ -206,22 +197,19 @@ async function loadDashboard(request) {
   const ownTeam = teams.find((team) => team.team_id === profile.team_id)  // 順位表の中から自分のチームを探す
   byId('my-team').textContent = ownTeam ? ownTeam.team_name + ' · ' + ownTeam.team_rank + '位' : 'チーム未所属'
   const percentage = dailyRate(entry?.step_count ?? 0, settings.daily_goal)  // 達成率の計算はstep-chart.jsにある
-  byId('percent').textContent = entry ? number.format(percentage) : '—'  // 0歩は0％、未入力は「—」
+  byId('percent').textContent = entry ? number.format(percentage) : '—'  // 0歩は0％、未取得は「—」
   byId('progress').value = Math.min(100, percentage)  // 目標を超えた場合も棒は100％まで伸ばす
-  // 目標の円と、選んだ日の歩数。未記録と0歩を区別します。
+  // 目標の円と、選んだ日の歩数。未取得と0歩を区別します。
   byId('goal-ring').style.setProperty('--filled', byId('progress').value + '%')
   byId('goal-ring').classList.toggle('long-number', percentage >= 1000)
-  byId('day-total').textContent = entry ? number.format(entry.step_count) : '未記録'
+  byId('day-total').textContent = entry ? number.format(entry.step_count) : '未取得'
   byId('day-total').classList.toggle('compact', !entry || entry.step_count >= 100000)
   byId('day-unit').hidden = !entry
   byId('goal-label').textContent = '目標 ' + number.format(settings.daily_goal) + ' 歩'
   byId('step-summary').textContent = entry ? number.format(entry.step_count) + ' 歩を記録済み' : 'この日の記録はまだありません。'
-  countField.value = entry?.step_count ?? ''  // 記録済みなら修正できるように入力欄に戻す
-  loadedDay = day  // この日付なら保存してよいと印を付ける
-  updateStepsForm()
   renderRanking(teams, profile.team_id)  // 画面に順位表を表示
 
-  // グラフの完成を待たずに歩数を入力できます。月の記録がそろったらグラフと日別の表を表示します。
+  // 月の記録がそろったらグラフと日別の表を表示します。
   void totals.then(records => {
     if (request !== screenRequest || !records) return
     byId('trend-month').textContent = monthFormat.format(new Date(day + 'T00:00:00Z'))
@@ -279,12 +267,12 @@ function renderMember(profile, teams) {
   return form
 }
 
-// 訪問記録は歩数入力と独立しています。歩数を保存せずに画面を開いた人も対象です。
+// 訪問記録は歩数連携と独立しています。歩数を保存せずに画面を開いた人も対象です。
 function recordVisit() {
   if (!user || document.hidden) return  // ログイン中に画面が手前にあるときだけ記録
   const key = user.id + '/' + today()  // 本人の内部IDと今日の日付を組み合わせる
   if (visit?.key === key) return visit.pending  // 同じ日の送信済み・送信中の処理を再利用
-  // 訪問日はSupabase側でも日本時間で決めます。初期設定の前でもログインや歩数入力を続けられます。
+  // 訪問日はSupabase側でも日本時間で決めます。初期設定の前でもログインや歩数連携を続けられます。
   const pending = supabase.rpc('record_step_visit').then(({ error }) => {
     if (error && visit?.pending === pending) visit = null  // 送信に失敗したら次回やり直せるようにする
     return error
@@ -388,7 +376,7 @@ async function exportSteps(event) {
     const records = []
     while (true) {
       const last = records.at(-1)
-      // データベースの「get_step_export」で、実際に入力された記録だけを読み込みます。
+      // データベースの「get_step_export」で、保存された記録だけを読み込みます。
       const response = await supabase.rpc('get_step_export', {
         start_day: start || null, end_day: end,
         // 前回の最後の人と日付を伝えて続きを取得
@@ -471,7 +459,7 @@ async function loadAdmin(request) {
 function renderAdminMember(participant, goal) {
   const { records, month, earliest_month: earliestMonth } = participant
   const total = records.reduce((sum, entry) => sum + entry.step_count, 0)  // 記録日の歩数を全て足す
-  // 平均は合計を記録日数で割って四捨五入します。0歩の日も含め、未入力の日は除きます。
+  // 平均は合計を記録日数で割って四捨五入します。0歩の日も含め、未取得の日は除きます。
   const average = records.length ? number.format(Math.round(total / records.length)) + ' 歩' : '—'
   const account = ['ユーザーID ' + participant.user_number, participant.team_name ?? 'チーム未所属']
   if (!participant.can_delete) account.push('管理者')  // 削除対象外の管理者には目印を付ける
@@ -658,7 +646,7 @@ async function render() {
 }
 
 function dateChanged() {  // 今日・昨日・カレンダーのどれで日付を変えてもここを通る
-  status('steps-status')  // 前の日の保存メッセージを消す
+  status('steps-status')  // 前の日のメッセージを消す
   void render()
 }
 
@@ -671,7 +659,7 @@ function updateAuthHeading() {  // ログイン画面の見出しと案内文を
   }
   const [title, help] = signup  // 新規登録を選んだときは登録方法を優先して案内
     ? ['アカウントを作成', '登録するとユーザーIDが発行されます。パスワードは8文字以上で設定してください。']
-    : messages[route] ?? ['ログイン', '歩数を記録して、チームの順位を確認できます。']
+    : messages[route] ?? ['ログイン', '毎日の歩数とチームの順位を確認できます。']
   byId('auth-title').textContent = title
   byId('auth-help').textContent = help
 }
@@ -720,14 +708,13 @@ async function accountErrorMessage(error) {  // 登録・ログインの失敗�
 
 // 画面の操作と処理をつなぎます。ボタンを押したときの動きを調べるならここから読みます。
 function bindEvents() {
-  countField.addEventListener('input', () => { editingSteps = true })
   // 目のボタンを押したときだけ、入力中のパスワードを確認できるようにします。
   byId('show-password').onclick = event => {
     const field = authForm.elements.password
     field.type = field.type === 'password' ? 'text' : 'password'
     event.currentTarget.setAttribute('aria-pressed', String(field.type === 'text'))
   }
-  // メニュー移動ではページを読み直さず、入力途中の歩数を保ちます。
+  // メニュー移動ではページを読み直さず、選択中の記録日を保ちます。
   for (const button of document.querySelectorAll('[data-jump]')) {
     button.onclick = () => {
       const target = byId(button.dataset.jump)
@@ -757,6 +744,11 @@ function bindEvents() {
     if (document.hidden || !user) return
     if (isAdmin && location.hash === '#admin') void loadVisits()  // 管理画面なら一覧も更新
     else void recordVisit()
+    // スマホの別アプリから戻ったら、選択中の日付を保って新しい記録を表示します。
+    if (!byId('dashboard').hidden) {
+      void render()
+      sync.refresh()
+    }
   })
   byId('auth-toggle').addEventListener('click', () => {
     setSignup(!signup)  // ログインと新規登録を切り替える
@@ -830,31 +822,6 @@ function bindEvents() {
     dateChanged()
   })
 
-  // 「歩数を保存」を押したときの処理です。新しく入力するときも修正するときもここを使います。
-  stepsForm.addEventListener('submit', async (event) => {
-    event.preventDefault()
-    const day = dateField.value  // 保存する日付を確定
-    // 日付の読み込み中、保存中、入力が空欄や範囲外のときは送信しません。0歩は保存できます。
-    if (!user || loadedDay !== day || savingSteps || !stepsForm.reportValidity() || countField.value === '') return
-    const userId = user.id  // 記録するのはログイン中の本人の歩数
-    const stepCount = countField.valueAsNumber  // 入力欄から数字として歩数を受け取る
-    savingSteps = true
-    updateStepsForm()
-    status('steps-status')
-    try {
-      // 同じ人・同じ日付の記録があれば上書きし、初めてなら新しく追加します。
-      result(await supabase.from('steps').upsert({ user_id: userId, day, step_count: stepCount }, { onConflict: 'user_id,day' }))
-      if (user?.id !== userId || byId('dashboard').hidden) return
-      await render()  // 保存後に合計・達成率・グラフ・順位を読み直す
-      if (dateField.value === day) status('steps-status', '歩数を保存しました。')
-    } catch {
-      if (user?.id === userId && dateField.value === day) status('steps-status', '歩数を保存できませんでした。再度お試しください。', true)
-    } finally {
-      savingSteps = false
-      updateStepsForm()  // 保存が終わったら再び入力できるようにする
-    }
-  })
-
   byId('team-form').addEventListener('submit', (event) => {  // 管理者の「チームを追加」
     event.preventDefault()
     const form = event.currentTarget
@@ -919,10 +886,8 @@ async function changeUser(nextUser, fresh = false) {
   idle.stop()
   sync.reset()
   user = nextUser
-  // 別のアカウントで入り直したら今日の日付に戻す
-  if (fresh) dateField.value = today()
-  countField.value = ''
-  loadedDay = null
+  // 別のアカウントで入り直したら自動集計の対象日を表示
+  if (fresh) dateField.value = yesterday()
   for (const id of ['greeting', 'my-team', 'account-number', 'day-total', 'ranking-list',
     'admin-grant-sql', 'admin-registration-account', 'admin-member-name', 'admin-member-account',
     'admin-member-days', 'admin-member-total', 'admin-member-average', 'admin-member-status',
@@ -958,7 +923,7 @@ async function changeUser(nextUser, fresh = false) {
   }
   byId('auth').hidden = true
   if (!idle.start(user.id, fresh)) return  // 期限切れの復帰は訪問に数えない
-  void recordVisit()  // 歩数入力の有無にかかわらず今日の訪問を記録
+  void recordVisit()  // 歩数連携の有無にかかわらず今日の訪問を記録
   const { data, error } = await supabase.rpc('is_step_admin')  // 管理者かどうかをSupabaseに問い合わせる
   if (request !== authRequest) return
   isAdmin = data === true  // 管理者と確認できたときだけ管理機能を有効にする
@@ -969,7 +934,7 @@ async function changeUser(nextUser, fresh = false) {
 
 // ページを開いたときの出発点です。Supabaseの接続設定がそろっていれば準備を始めます。
 if (supabase) {
-  dateField.value = today()  // 最初に選ばれている記録日は今日
+  dateField.value = yesterday()  // 前日分の連携結果を最初に表示
   bindEvents()  // ボタンや入力欄を操作できるようにする
   status('notice', '接続中…')
   // 前回のログイン状態の復元やログイン・ログアウトの通知を受け取ります。

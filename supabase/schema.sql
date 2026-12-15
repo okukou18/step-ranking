@@ -94,7 +94,7 @@ grant usage on sequence public.teams_id_seq to authenticated;  -- チーム番�
 grant select on public.profiles, public.settings to authenticated;  -- プロフィールと共通設定の参照
 grant update (team_id) on public.profiles to authenticated;  -- 変更対象は所属チームの列だけ
 grant update (daily_goal) on public.settings to authenticated;  -- 設定のうち変更できるのは共通目標だけ
-grant select, insert, update on public.steps to authenticated;  -- 歩数の参照、入力、修正
+grant select on public.steps to authenticated;  -- 本人の歩数の参照。保存には連携専用の関数を使います。
 -- ブラウザから呼べる処理を、管理者かどうかの確認とチーム順位の取得に絞ります。
 revoke all on function public.create_step_profile(), public.is_step_admin(), public.team_ranking(date) from public, anon, authenticated;
 grant execute on function public.is_step_admin(), public.team_ranking(date) to authenticated;
@@ -116,12 +116,5 @@ create policy settings_admin_update on public.settings for update to authenticat
   using ((select public.is_step_admin())) with check ((select public.is_step_admin()));
 -- 歩数の表から直接読めるのは自分の記録だけ
 create policy steps_read on public.steps for select to authenticated using (user_id = (select auth.uid()));
--- 新規入力は本人の分だけ。日本時間で明日以降は禁止
-create policy steps_insert on public.steps for insert to authenticated
-  with check (user_id = (select auth.uid()) and day <= (now() at time zone 'Asia/Tokyo')::date);
--- 修正前も修正後も本人の記録であることを確認
-create policy steps_update on public.steps for update to authenticated
-  using (user_id = (select auth.uid()))
-  with check (user_id = (select auth.uid()) and day <= (now() at time zone 'Asia/Tokyo')::date);
 
 commit;  -- 一連の設定を確定

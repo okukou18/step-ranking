@@ -86,7 +86,7 @@ input, select { width: 100%; min-width: 0; border: 1px solid #bacbbf; color: inh
 /* 選択中の日付ボタンを黄緑色にする */
 .date-shortcuts [aria-pressed="true"] { background: #d8efaa; border-color: #a8cb79; font-weight: 700; }
 .date-label { display: flex; align-items: center; gap: 8px; }
-/* 広い画面では目標達成度と歩数入力を2列に配置します。スマホ用の指定はファイル末尾にあります。 */
+/* 広い画面では目標達成度と歩数連携を2列に配置します。スマホ用の指定はファイル末尾にあります。 */
 .dashboard-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .ranking { margin-top: 14px; }  /* 各欄の上の間隔 */
 /* 順位はデータから表示するので、一覧の自動番号は非表示にします。 */
@@ -144,7 +144,7 @@ a.member-name { display: flex; align-items: center; min-height: 44px; font-weigh
 /* 日ごとの横幅をそろえ、棒を下から伸ばす */
 .step-column { flex: 1; position: relative; display: flex; align-items: end; }
 .step-column:first-child::before { content: '0'; position: absolute; right: calc(100% + 6px); bottom: -.55em; }
-/* 0歩でも3pxの印を残し、未入力の日と区別する */
+/* 0歩でも3pxの印を残し、未取得の日と区別する */
 .step-bar { width: 100%; min-height: 3px; border-radius: 4px 4px 0 0; background: #9abaaa; }
 .step-bar.achieved { background: var(--green); }  /* 目標を達成した日の棒の色 */
 /* 棒の下の日付を中央にそろえる */
@@ -170,7 +170,7 @@ a.member-name { display: flex; align-items: center; min-height: 44px; font-weigh
 .member-visit .visited { color: var(--green); font-weight: 750; }  /* 訪問した人の目印を緑の太字にする */
 /* スマホ向けの配置です。画面幅が570px以下のときだけ、次の指定が優先されます。 */
 @media (max-width: 570px) {
-  .dashboard-grid { grid-template-columns: minmax(0, 1fr); }  /* 歩数入力などを縦1列に並べる */
+  .dashboard-grid { grid-template-columns: minmax(0, 1fr); }  /* 歩数連携などを縦1列に並べる */
   .member { grid-template-columns: minmax(0, 1fr) auto; }  /* チームの選択欄と保存ボタンは横並び */
   .member-name, .member-identity { grid-column: 1 / -1; }  /* 名前と訪問状況は横幅いっぱいに表示 */
   #export-form { grid-template-columns: minmax(0, 1fr); }  /* Excelの出力期間とボタンを縦に並べる */
@@ -190,7 +190,7 @@ input::placeholder { color: #788c84; font-weight: 400; }
 .brand { font-size: 1.08rem; letter-spacing: .02em; }
 .card { box-shadow: 0 3px 9px #13453505; }
 #logout { border: 1px solid var(--line); padding: 0 12px; }
-h2:has(.icon), .entry-card button.open-sync { display: flex; gap: 8px; align-items: center; }
+h2:has(.icon) { display: flex; gap: 8px; align-items: center; }
 h2 .icon { color: var(--green); }
 .section-heading h2 { margin: 0; }
 .section-heading + .muted, #my-step-chart, #admin-step-chart { margin-top: 10px; }
@@ -247,11 +247,8 @@ h2 .icon { color: var(--green); }
 .step-totals div + div { padding-left: 18px; border-left: 1px solid #ffffff42; border-radius: 0; }
 .step-totals dd { font-size: 1.16rem; margin-top: 1px; }
 .entry-card { display: flex; flex-direction: column; justify-content: center; }
-#steps-form { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-#steps-form input { font-size: 1.2rem; }
-#steps-form input, #steps-form button { min-height: 51px; }
-.entry-card button.open-sync { border-top: 1px solid var(--line); padding: 13px 0 0; margin-top: 16px; border-radius: 0; font-size: .9rem; font-weight: 650; }
-.open-sync span { margin-left: auto; font-size: 1.35rem; }
+/* 設定方法を1つのボタンにまとめ、画面が狭くても押しやすくします。 */
+.entry-card button.open-sync { margin-top: 14px; min-height: 48px; }
 #my-trend, #teams { scroll-margin-top: 14px; }
 .ranking-list li { padding: 14px 8px; }
 .ranking-list .rank { border-radius: 10px; text-align: center; padding: 5px; background: #f3f7f5; font-size: .86rem; }
@@ -264,7 +261,7 @@ h2 .icon { color: var(--green); }
 body:has(dialog[open]) { overflow: hidden; }
 #sync-dialog { color: inherit; border: none; padding: 0; border-radius: 22px; width: min(560px, 95%); max-height: 90dvh; overscroll-behavior: contain; }
 #sync-dialog::backdrop { background: #0a281f7a; }
-#sync-dialog header { position: sticky; top: 0; background: white; padding: 9px 14px 9px 20px; border-bottom: 1px solid var(--line); }
+#sync-dialog header { position: sticky; z-index: 1; top: 0; background: white; padding: 9px 14px 9px 20px; border-bottom: 1px solid var(--line); }
 #sync-close { font-size: 1.6rem; width: 44px; }
 .sync-body { padding: 18px 20px; font-size: .93rem; overflow-wrap: anywhere; }
 .sync-body p, .sync-body li, .sync-body h3 { margin-bottom: 12px; }
@@ -274,7 +271,9 @@ body:has(dialog[open]) { overflow: hidden; }
 .sync-body dd { margin: 0 0 6px; }
 .sync-body button, .sync-body textarea { width: 100%; }
 .sync-body textarea { margin-top: 10px; font-size: 16px; }
-.platforms { display: flex; gap: 8px; margin-block: 16px; }
+.platforms { display: flex; gap: 8px; margin-bottom: 16px; }
+.platforms button { flex: 1; padding: 8px 0; min-width: 0; font-size: 1rem; }
+.platforms span { display: block; font-size: .76rem; font-weight: 550; margin-top: 2px; }
 .platforms button, .copy-field { border: 1px solid var(--line); color: var(--green); background: white; font-weight: bold; }
 .copy-field { margin-top: 6px; }
 .platforms [aria-pressed=true] { background: #e1f4e9; border-color: var(--green); }
@@ -307,8 +306,7 @@ body:has(dialog[open]) { overflow: hidden; }
   .goal-card { padding: 20px; }
   #day-total { font-size: clamp(2rem, 11vw, 3rem); }
   .step-totals dd { font-size: 1.06rem; }
-  .entry-card { padding-bottom: 12px; }
-  .entry-card button.open-sync { margin-top: 11px; padding-top: 8px; }
+  .entry-card h2 { margin-bottom: 6px; }
   .ranking-list li { padding: 12px 4px; gap: 7px; }
   .team-name { font-size: .95rem; }
   .team-detail { font-size: .74rem; }
@@ -322,12 +320,11 @@ body:has(dialog[open]) { overflow: hidden; }
   html { scroll-padding-bottom: 84px; }
 }
 @media (max-width: 365px) {
-  /* 小さいスマホでも日付と歩数の入力欄を確保します。 */
+  /* 小さいスマホでも日付と歩数を見やすくします。 */
   .date-shortcuts button { padding: 0 9px; }
   .goal-card { padding: 15px; }
   #goal-ring { padding: 7px; }
   #goal-ring > div { width: 83px; }
-  #steps-form button { padding-inline: 9px; }
   .login-panel { padding: 17px 16px; }
   #day-total.compact { font-size: 1.16rem; }
   #main-menu { margin-left: auto; }
@@ -343,16 +340,28 @@ body:has(dialog[open]) { overflow: hidden; }
 .admin-jumps button { flex: 1; padding: 4px; white-space: nowrap; color: var(--green); font-weight: 700; border: 1px solid var(--line); background: #fff; }
 #admin h2 { scroll-margin-top: 25px; }
 
-/* Googleの許可と、従来の端末からの連携を分けて表示します。 */
+/* iPhoneの手順と管理者の共有設定。送信と受信確認を順に押せるようにします。 */
+#direct-link h3 { font-size: 1rem; }
+#direct-link details { border-block: 1px solid var(--line); margin: 12px 0; }
+#direct-link .recipe { border-bottom: 0; margin-bottom: 0; }
+.sync-action { display: flex; align-items: center; justify-content: center; text-align: center;
+  background: var(--green); color: white; font-weight: 700; min-height: 46px; border-radius: 10px; text-decoration: none; }
+#shortcut-link { margin: 4px 0 12px; }
+#shortcut-setup form { margin: 14px 0; grid-template-columns: minmax(0, 1fr); }
+#shortcut-setup textarea { width: 100%; font-size: 1rem; }
+#shortcut-setup .copy-field { width: 100%; }
+#shortcut-setup dl { margin-block: 8px; }
+#shortcut-setup dd { margin-left: 1em; }
+#legacy-key { border-top: 1px solid var(--line); padding-block: 12px; font-size: .88rem; }
+/* Androidの同意欄と取得結果をまとめます。 */
 #google-panel { padding: 14px; border: 1px solid #c6e3d7; border-radius: 15px; background: #f6fbf8; }
 #google-panel h3 { margin-top: 0; font-size: 1.05rem; }
 #google-panel .muted { font-size: .83rem; margin: 10px 0; }
-#google-panel summary, #direct-link summary, #google-setup summary { cursor: pointer; color: var(--green); padding-block: 11px; font-weight: 700; }
+#google-panel summary, #direct-link summary, #google-setup summary, #shortcut-setup summary { cursor: pointer; color: var(--green); padding-block: 11px; font-weight: 700; }
 #google-panel summary { font-size: .87rem; }
 #google-panel :last-child { margin-bottom: 0; }
-#direct-link { border-top: 1px solid var(--line); }
-#google-setup { padding-block: 7px; margin-bottom: 14px; font-size: .93rem; overflow-wrap: anywhere; }
-#google-setup ol { padding-left: 1.4em; }
-#google-setup li { margin-bottom: 12px; }
+#google-setup, #shortcut-setup { padding-block: 7px; margin-bottom: 14px; font-size: .93rem; overflow-wrap: anywhere; }
+#google-setup ol, #shortcut-setup ol { padding-left: 1.4em; }
+#google-setup li, #shortcut-setup li { margin-bottom: 12px; }
 #google-setup .copy-field { display: block; padding-inline: 12px; }
 #google-copy-text { width: 100%; height: 10rem; font-size: 16px; }
