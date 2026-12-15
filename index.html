@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ja">  <!-- ページの言語を日本語にする -->
   <head>
+    <meta name="referrer" content="no-referrer">  <!-- Googleから戻る際の認可コードを他のサイトに送らない -->
     <meta charset="UTF-8">  <!-- 日本語を正しく表示する文字設定 -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">  <!-- スマホの画面幅に合わせる -->
     <meta name="theme-color" content="#f3f7f5">  <!-- 対応ブラウザの上部に使う色 -->
@@ -201,10 +202,26 @@
           <a class="back" href="#participant">利用者画面を見る</a>
         </div>
         <p id="admin-status" class="feedback" role="status"></p>  <!-- 管理操作の結果を表示 -->
+        <!-- 外部サービス経由の歩数連携を使いたい場合の初期設定です。 -->
+        <details class="card" id="google-setup">
+          <summary>Google Health 連携の設定</summary>
+          <p>専用アプリを使わずに、Googleに同期済みの歩数を取り込むための設定です。従来の連携と手入力はそのまま使えます。</p>
+          <ol>
+            <li><a href="https://github.com/okukou18/step-ranking/blob/main/docs/google-health.md" target="_blank" rel="noopener noreferrer">初期設定の手順を開く</a>。Google Cloudで連携用のIDとシークレットを作り、SupabaseのSecretsに登録します。</li>
+            <li>下のボタンでプログラムをコピーし、SupabaseのEdge Functionsに <code>google-health</code> として登録します。
+              <button type="button" id="google-copy-function" class="copy-field">プログラムをコピー</button>
+            </li>
+            <li>最後に設定用SQLをコピーし、SupabaseのSQL Editorで実行します。
+              <button type="button" id="google-copy-sql" class="copy-field">設定用SQLをコピー</button>
+            </li>
+          </ol>
+          <textarea id="google-copy-text" aria-label="手動でコピーする内容" readonly hidden></textarea>
+          <p>参加者に案内する前に、利用者画面の「歩数連携」からご自身の端末で取り込みを確認してください。</p>
+        </details>
         <!-- 連携に必要な窓口がまだない場合だけ、管理者に準備方法を案内します。 -->
         <section id="sync-setup" class="card" hidden>
           <h2>歩数連携の初期設定</h2>
-          <p>初回のみ、下のリンクから設定用SQLを開き、「Run」を押してこのページを更新してください。手入力は設定前から使えます。</p>
+          <p>従来の方法で端末から送信する場合だけ必要です。Google Health のみ使う場合は不要です。下のリンクで「Run」を押し、このページを更新してください。</p>
           <a id="sync-setup-link" class="back" target="_blank" rel="noopener noreferrer">Supabase で歩数連携のSQLを開く</a>
           <details class="registration-query">
             <summary>リンクで開けないときは設定用SQLを表示</summary>

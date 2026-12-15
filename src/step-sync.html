@@ -5,7 +5,36 @@
     <button type="button" class="quiet" id="sync-close" aria-label="閉じる" autofocus>×</button>
   </header>
   <div class="sync-body">
-    <p>スマホから昨日の合計歩数を取り込めます。手入力した記録はそのまま残り、取り込んだ後も修正できます。</p>
+    <p>昨日の合計歩数を取り込みます。手入力した記録は優先され、後から修正もできます。</p>
+    <!-- Googleに同期済みなら、サイトからの許可だけで連携できます。 -->
+    <section id="google-panel" aria-labelledby="google-title">
+      <h3 id="google-title">Google Health から取り込む</h3>
+      <p>Google Health に歩数が同期されている方は、専用アプリのインストールは不要です。</p>
+      <p id="google-state" role="status" class="notice"></p>
+      <div id="google-controls" hidden>
+        <div id="google-start">
+          <label class="consent">
+            <input type="checkbox" id="google-agree">
+            <span>Googleの「アクティビティとフィットネス」の読み取りを許可し、毎日の歩数を記録・集計して管理者が確認することに同意します。</span>
+          </label>
+          <button type="button" class="primary" id="google-connect" disabled>Google アカウントで連携</button>
+        </div>
+        <div id="google-linked" hidden>
+          <button type="button" class="primary" id="google-pull">昨日の歩数を確認する</button>
+          <button type="button" class="quiet" id="google-disconnect">Google Health の連携を解除</button>
+        </div>
+        <p class="muted">このサイトが取得する健康データは前日分の日付と合計歩数だけです。初回と毎朝6時以降（日本時間）に取得します。ログアウト中も最長180日間続き、いつでも解除できます。</p>
+      </div>
+      <details>
+        <summary>iPhone・Androidでの利用条件</summary>
+        <p><b>iPhone</b>　ヘルスケアの歩数が、対応するサービス経由でGoogle Healthに届いている場合に使えます。</p>
+        <p><b>Android</b>　Google Fitやヘルスコネクトの歩数が、Google Healthに同期されている必要があります。</p>
+        <p>スマホ内にしか記録がない場合、Googleに許可しても読み取れません。手入力や下の「端末から送信」も利用できます。</p>
+        <p>解除後も過去の歩数は残ります。Google側の許可は<a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">アカウントの接続管理</a>から取り消せます。</p>
+      </details>
+    </section>
+    <details id="direct-link">
+      <summary>端末から送信（従来の方法）</summary>
     <p id="sync-state" class="notice" role="status"></p>
     <div id="sync-options" hidden>
       <button id="sync-revoke" class="danger" type="button" hidden>連携を解除</button>
@@ -64,5 +93,6 @@
       </section>
     </div>
     <p class="muted">連携をやめるときは、ここで解除してからスマホ側の自動実行と歩数の読み取り許可もオフにしてください。過去の記録は残ります。</p>
+    </details>
   </div>
 </dialog>

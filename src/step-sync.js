@@ -1,11 +1,13 @@
+import { googleHealth } from './google-health.js'  // Googleからの読み取り許可と自動取得
 import dialogHtml from './step-sync.html?raw'  // スマホ別の設定方法と同意欄
 import setupSql from '../supabase/migrations/20261215000100_step_sync.sql?raw'  // 管理者が一度だけ実行する初期設定
 
-export function stepSync(supabase, projectUrl, publicKey, editorUrl) {
+export function stepSync(supabase, projectUrl, publicKey, editorUrl, onSaved) {
   // このHTMLは同梱した固定の説明文です。利用者の入力やキーはHTMLに混ぜません。
   document.body.insertAdjacentHTML('beforeend', dialogHtml)
   const byId = id => document.getElementById(id)
   const dialog = byId('sync-dialog')
+  const google = googleHealth(supabase, onSaved)
   const state = byId('sync-state')
   const issue = byId('sync-issue')
   const revoke = byId('sync-revoke')
@@ -79,15 +81,23 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl) {
     } else showStatus(data)
   }
 
-  document.querySelectorAll('.open-sync').forEach(button => button.onclick = () => {
+  function open() {
+    google.reset()
     clear()
     state.textContent = '連携状況を確認しています…'
     dialog.showModal()
     dialog.scrollTop = 0
     void check()
+  }
+  document.querySelectorAll('.open-sync').forEach(button => button.onclick = () => {
+    open()
+    void google.show()
   })
   byId('sync-close').onclick = () => dialog.close()
-  dialog.onclose = clear
+  dialog.onclose = () => {
+    google.reset()
+    clear()
+  }
   byId('ios-choice').onclick = () => platform(false)
   byId('android-choice').onclick = () => platform(true)
   consent.onchange = () => { issue.disabled = !consent.checked }
@@ -154,7 +164,9 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl) {
 
   return {
     checkAdmin: () => check(true),
+    resume: userId => google.resume(userId, open),
     reset() {
+      google.reset()
       dialog.close()
       clear()
       byId('sync-setup').hidden = true

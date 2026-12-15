@@ -26,7 +26,10 @@ const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY  // ブラ�
 // 両方の設定がある場合に接続を準備
 const supabase = projectUrl && publishableKey ? createClient(projectUrl, publishableKey) : null
 
-const sync = supabase && stepSync(supabase, projectUrl, publishableKey, supabaseSqlEditorUrl)
+const sync = supabase && stepSync(supabase, projectUrl, publishableKey, supabaseSqlEditorUrl, () => {
+  // 入力途中の歩数は消さず、保存の確認ができたときだけ合計やグラフを読み直します。
+  if (user && !byId('dashboard').hidden && !savingSteps && !editingSteps) void render()
+})
 const idle = idleTimer(() => void timeoutLogout())
 let signingIn = false  // パスワードを入力したログインと、ページ再読み込みによる復帰を区別する
 let timedOut = false  // 自動ログアウト処理中に古いログイン情報を復元しない
@@ -36,6 +39,7 @@ let isAdmin = false  // 管理者と確認できたときだけtrueになる
 let signup = false  // trueなら新規登録、falseならログイン
 let registrationId  // 同じ登録の再送かどうかを見分ける番号
 let screenRequest = 0  // 日付や画面を切り替えるたびに増える読み込み番号
+let editingSteps = false  // 手入力中の内容を自動取得で消さないための印
 let savingSteps = false  // 保存ボタンの連打による二重送信を防ぐ
 let loadedDay = null  // 歩数の読み込みが終わった日付
 let memberMonth = null  // 管理者が確認している年月
@@ -163,6 +167,7 @@ async function loadStepTotals(request, userId, day) {
 // 利用者のダッシュボード。ログイン直後、記録日を変えたとき、歩数を保存した後に呼び出します。
 async function loadDashboard(request) {
   updateDateButtons()
+  editingSteps = false
   loadedDay = null  // 読み込みが終わるまで誤った日付での保存を防ぐ
   updateStepsForm()
   // 前に選んだ日の歩数・達成度・順位をいったん消す
@@ -715,6 +720,7 @@ async function accountErrorMessage(error) {  // 登録・ログインの失敗�
 
 // 画面の操作と処理をつなぎます。ボタンを押したときの動きを調べるならここから読みます。
 function bindEvents() {
+  countField.addEventListener('input', () => { editingSteps = true })
   // 目のボタンを押したときだけ、入力中のパスワードを確認できるようにします。
   byId('show-password').onclick = event => {
     const field = authForm.elements.password
@@ -946,6 +952,7 @@ async function changeUser(nextUser, fresh = false) {
   status('admin-status')
   status('steps-status')
   if (!user) {  // ログアウト時はログイン画面に戻る
+    sync.resume(null)  // ログイン期限切れの場合は連携操作を取り消す
     await render()
     return
   }
@@ -956,6 +963,7 @@ async function changeUser(nextUser, fresh = false) {
   if (request !== authRequest) return
   isAdmin = data === true  // 管理者と確認できたときだけ管理機能を有効にする
   await render()
+  if (request === authRequest) sync.resume(user?.id)  // Googleの許可画面から戻った場合の処理
   if (error && request === authRequest) status('notice', '管理者権限を確認できませんでした。再読み込みしてください。', true)
 }
 

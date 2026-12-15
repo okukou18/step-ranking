@@ -342,3 +342,17 @@ body:has(dialog[open]) { overflow: hidden; }
 .admin-jumps { display: flex; gap: 5px; margin-bottom: 14px; }
 .admin-jumps button { flex: 1; padding: 4px; white-space: nowrap; color: var(--green); font-weight: 700; border: 1px solid var(--line); background: #fff; }
 #admin h2 { scroll-margin-top: 25px; }
+
+/* Googleの許可と、従来の端末からの連携を分けて表示します。 */
+#google-panel { padding: 14px; border: 1px solid #c6e3d7; border-radius: 15px; background: #f6fbf8; }
+#google-panel h3 { margin-top: 0; font-size: 1.05rem; }
+#google-panel .muted { font-size: .83rem; margin: 10px 0; }
+#google-panel summary, #direct-link summary, #google-setup summary { cursor: pointer; color: var(--green); padding-block: 11px; font-weight: 700; }
+#google-panel summary { font-size: .87rem; }
+#google-panel :last-child { margin-bottom: 0; }
+#direct-link { border-top: 1px solid var(--line); }
+#google-setup { padding-block: 7px; margin-bottom: 14px; font-size: .93rem; overflow-wrap: anywhere; }
+#google-setup ol { padding-left: 1.4em; }
+#google-setup li { margin-bottom: 12px; }
+#google-setup .copy-field { display: block; padding-inline: 12px; }
+#google-copy-text { width: 100%; height: 10rem; font-size: 16px; }

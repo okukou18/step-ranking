@@ -10,7 +10,13 @@
 
 同じブラウザで30分操作しないと、利用者も管理者も自動ログアウトします。残り1分で案内が出ます。タップ、スクロール、キー入力で延長できます。画面を閉じていた場合は次に開いたときに期限を確認します。入力途中の歩数は保存されません。共有端末では使い終わったら **ログアウト** を押してください。この時間制限はサイトの画面での無操作に対するもので、Supabaseの認証トークン自体の有効期限は変えません。
 
-## 昨日の歩数をスマホから取り込む
+## Google Health から昨日の歩数を自動取得する
+
+Google Health に同期済みの歩数がある方は、サイトで **歩数連携 → Google アカウントで連携** から読み取りを許可できます。前日分の合計歩数を初回と毎朝6時以降に取得します。AppleヘルスケアやGoogle Fitに記録があっても、Google Health側にデータがない場合は取得できません。
+
+初回は管理者が Google Cloud と Supabase を設定します。[ボタンの場所と設定手順](docs/google-health.md) を確認してください。従来の連携設定と手入力も独立して使えます。
+
+## 昨日の歩数をスマホから取り込む（従来の方法）
 
 ### 管理者が初回だけ行うこと
 
@@ -21,7 +27,7 @@
 
 ### 利用者が自分のスマホで行うこと
 
-1. [サイト](https://okukou18.github.io/step-ranking/) を開き、**歩数連携** を押します。端末を選び、同意欄にチェックを入れて **連携キーを発行** を押します。キーは自分のスマホにだけ設定してください。アカウントのパスワードは不要です。
+1. [サイト](https://okukou18.github.io/step-ranking/) を開き、**歩数連携 → 端末から送信（従来の方法）** を押します。端末を選び、同意欄にチェックを入れて **連携キーを発行** を押します。キーは自分のスマホにだけ設定してください。アカウントのパスワードは不要です。
 2. **iPhone** は標準アプリの「ショートカット」を開き、画面内の手順に沿って前日の合計を送る処理を作り、毎日実行する時刻を設定します。日本時間で、ロックを解除して使う時間帯がおすすめです。複数の機器を使う場合は二重集計を避けるため、計測元を1つに絞ってください。ヘルスケアの表示との差が出る場合があります。
 3. **Android** は「ヘルスコネクト」に歩数が入っていることを確認し、[歩数連携の試用版](android/README.md) を利用します。Android 14以降で手動送信、15以降の対応端末で自動送信に対応します。自動送信は日本時間の朝5時以降に端末が実行できるタイミングで行います。
 4. 一度送信し、画面を更新して **昨日** と **歩数連携** で結果を確認します。日付は日本時間で、前日以外は取り込めません。通信できなかった日や誤差がある日は手入力できます。
@@ -52,6 +58,7 @@
 | 管理者が参加者の記録を開く処理と削除の条件 | [参加者管理の設定](supabase/migrations/20261211000100_admin_participants.sql) | `get_step_participant`、`delete_step_participant` |
 | 訪問記録とExcelに出すデータの取得 | [訪問記録とExcelの設定](supabase/migrations/20261213000100_step_reports.sql) | `record_step_visit`、`get_step_export` |
 | 自動ログアウトと残り1分の案内 | [idle.js](src/idle.js) | `limit`、`check` |
+| Googleの許可と自動取得 | [画面の操作](src/google-health.js)、[サーバー](supabase/functions/google-health/index.ts) | `resume`、`yesterdaySteps` |
 | スマホ側の手順と連携設定 | [step-sync.html](src/step-sync.html)、[step-sync.js](src/step-sync.js) | `sync-agree`、`create_step_sync` |
 | スマホからの歩数を受け付ける条件 | [歩数連携用SQL](supabase/migrations/20261215000100_step_sync.sql) | `receive_step_total` |
 | Androidで前日の歩数を集計 | [Steps.java](android/src/Steps.java) | `STEPS_COUNT_TOTAL` |
