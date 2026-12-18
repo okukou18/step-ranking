@@ -17,8 +17,8 @@ Automate は約15分ごとに、変化があった日の日計を送ります。
 
 ## 管理者が最初に行う設定
 
-1. [管理画面](https://okukou18.github.io/step-ranking/#admin) の **歩数連携の初期設定 → Supabase で歩数連携のSQLを開く** を押します。必要な設定だけが表示されます。
-2. Supabase のプロジェクト名が **step-ranking** であることを確認して **Run**。入力欄が空なら管理画面の **リンクで開けないときは設定用SQLを表示 → SQLをコピー** から貼り付けます。成功したら管理画面を更新します。
+1. [管理画面](https://okukou18.github.io/step-ranking/#admin) の **歩数連携の初期設定 → ① SQLをコピー → ② Supabase の SQL Editor を開く** を押し、新しい空欄に貼り付けます。必要な設定だけが表示されます。
+2. Supabase のプロジェクト名が **step-ranking** であることを確認して **Run**。入力欄が空なら管理画面の **設定用SQLを表示・手動コピー** から貼り付けます。成功したら管理画面を更新します。
 3. **iPhone｜ショートカットの配布設定** を開いて[原本を用意](docs/shortcuts.md)します。Android の Automate は上の [受信設定](supabase/migrations/20261218000100_automate.sql) だけで使えます。Google Health も使う場合は **Android｜Google Health 連携の設定** から [Google Cloud と Supabase の初回設定](docs/google-health.md) を行います。利用者に案内する前に実機で各連携の受信を確認してください。
 
 既存サイトでは [更新用SQL](supabase/migrations/20261215000300_shortcuts.sql) の実行で歩数表への直接書き込みを止め、共有リンク欄を追加します。[受信用SQL](supabase/migrations/20261215000100_step_sync.sql) は未設定時のみ必要です。どちらも過去の歩数を残します。キーを持つ本人がショートカットの処理を編集できるため、計測元の真正性までは保証できません。

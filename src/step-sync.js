@@ -77,6 +77,8 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl, onSaved) {
     state.textContent = byId('legacy-feedback').textContent = ''
     byId('sync-options').hidden = byId('legacy-key').hidden = true
     byId('sync-setup').hidden = byId('shortcut-setup').hidden = true
+    byId('sync-sql-details').open = false
+    byId('sql-copy-result').textContent = ''
     byId('sync-admin-error').textContent = byId('shortcut-status').textContent = ''
     urlField.value = ''
     form.querySelector('button').disabled = false
@@ -237,7 +239,11 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl, onSaved) {
       const url = editorUrl(sql.replace(/^\s*--.*$/gm, ''))  // 長いリンクを避けるため説明だけ省略
       byId('sync-setup-link').hidden = !url
       if (url) byId('sync-setup-link').href = url
-      byId('sync-sql').textContent = sql
+      // SQL本体を含まない短いURLも用意し、長いリンクを扱えないブラウザに対応します。
+      byId('sync-editor').hidden = !url
+      if (url) byId('sync-editor').href = url.split('?')[0]
+      if (byId('sync-sql').value !== sql) byId('sql-copy-result').textContent = ''
+      byId('sync-sql').value = sql
     }
     if (!iphone.error && byId('iphone-form').hidden) {
       byId('iphone-url').value = iphone.data.today_shortcut_url ?? ''
@@ -298,7 +304,25 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl, onSaved) {
       setTimeout(() => { button.textContent = label; button.disabled = false }, 1800)
     }
   }
-  byId('copy-sql').onclick = event => copy(byId('sync-sql').textContent, event.currentTarget)
+  // コピーの結果と次の操作を画面に残します。拒否時には全文を選択して表示します。
+  byId('copy-sql').onclick = async () => {
+    const field = byId('sync-sql')
+    const message = byId('sql-copy-result')
+    const sql = field.value
+    const request = version
+    if (!sql) return
+    message.textContent = 'コピーしています…'
+    try {
+      await navigator.clipboard.writeText(sql)
+      if (request === version && sql === field.value) message.textContent = 'コピーしました。次は②を押してください。'
+    } catch {
+      if (request !== version || sql !== field.value) return
+      byId('sync-sql-details').open = true
+      field.focus()
+      field.select()
+      message.textContent = '自動コピーができません。選択したSQLを長押しして「コピー」、または Ctrl+C を押してください。'
+    }
+  }
   byId('copy-key').onclick = event => copy(key, event.currentTarget, byId('sync-value'))
 
   // 作り方を2か所に表示。原本に使う公開情報と、個人の連携キーは別々に扱います。

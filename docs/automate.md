@@ -2,8 +2,8 @@
 
 ## 管理者が一度だけ行うこと
 
-1. [管理画面](https://okukou18.github.io/step-ranking/#admin)を更新します。**歩数連携の初期設定 → Supabase で歩数連携のSQLを開く** を押します。
-2. プロジェクトが **step-ranking** で、入力欄に `receive_automate_steps` を含むSQLがあることを確認して **Run** を押します。空欄なら管理画面の **リンクで開けないときは設定用SQLを表示 → SQLをコピー** でコピーし、[SQL Editor](https://supabase.com/dashboard/project/cihujznpzlrvbalvnbqe/sql/new) の新しい欄に貼り付けます。
+1. [管理画面](https://okukou18.github.io/step-ranking/#admin)を更新します。**歩数連携の初期設定 → ① SQLをコピー → ② Supabase の SQL Editor を開く** を押し、新しい空欄に貼り付けます。
+2. プロジェクトが **step-ranking** で、入力欄に `receive_automate_steps` を含むSQLがあることを確認して **Run** を押します。空欄なら管理画面の **設定用SQLを表示・手動コピー** でコピーし、[SQL Editor](https://supabase.com/dashboard/project/cihujznpzlrvbalvnbqe/sql/new) の新しい欄に貼り付けます。
 3. **Success** が出たらサイトを更新します。設定済みの場合は初期設定の案内が消えます。Android の Automate に Google Health の設定は不要です。
 
 ## 参加者のスマホで行うこと

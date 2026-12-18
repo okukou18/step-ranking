@@ -201,12 +201,16 @@
         <!-- 連携に必要な窓口がまだない場合だけ、管理者に準備方法を案内します。 -->
         <section id="sync-setup" class="card" hidden>
           <h2>歩数連携の初期設定</h2>
-          <p>Android の15分送信やiPhoneの今日・昨日の歩数の受信に必要な設定を追加します。下のリンクを開いて「Run」を押し、成功したらこのページを更新してください。保存済みの歩数は残ります。</p>
-          <a id="sync-setup-link" class="back" target="_blank" rel="noopener noreferrer">Supabase で歩数連携のSQLを開く</a>
-          <details class="registration-query">
-            <summary>リンクで開けないときは設定用SQLを表示</summary>
-            <button type="button" id="copy-sql" class="primary">SQLをコピー</button>
-            <pre id="sync-sql"></pre>
+          <p>不足している歩数連携の設定だけを追加します。保存済みの歩数は残ります。</p>
+          <button type="button" id="copy-sql" class="primary">① SQLをコピー</button>
+          <p id="sql-copy-result" role="status"></p>
+          <!-- 短いリンクを同じタブで開き、別ウィンドウが制限された端末でも使えるようにします。 -->
+          <a id="sync-editor" class="back" rel="noreferrer">② Supabase の SQL Editor を開く</a>
+          <p>③ step-ranking の新しい空欄に貼り付け、内容を確認して「Run」を押します。「Success」が出たら管理画面に戻って更新してください。</p>
+          <details class="registration-query" id="sync-sql-details">
+            <summary>設定用SQLを表示・手動コピー</summary>
+            <textarea id="sync-sql" readonly rows="7" spellcheck="false" aria-label="歩数連携の設定用SQL"></textarea>
+            <a id="sync-setup-link" target="_blank" rel="noopener noreferrer">入力済みのSQLを別タブで開く</a>
           </details>
         </section>
         <!-- 同じショートカットを全員に配れるよう、個人のキーを入れる前の共有リンクだけを保存します。 -->

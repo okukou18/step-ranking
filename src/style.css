@@ -334,7 +334,11 @@ body:has(dialog[open]) { overflow: hidden; }
 
 /* 管理画面の入口から、目的の欄へ直接移動するボタンです。 */
 #sync-setup { border-color: #94bea9; margin-bottom: 14px; }
-#sync-setup .back { margin-top: 10px; padding: 10px 14px; background: var(--green); color: white; font-weight: 700; border-radius: 10px; text-decoration: none; }
+/* コピー結果を見ながら順番に操作できるよう、各ボタンを独立した行にします。 */
+#sync-setup .back, #copy-sql { display: block; width: 100%; text-align: center; margin-block: 12px; }
+#sync-sql { display: block; width: 100%; font-size: 16px; margin-bottom: 10px; }
+#sql-copy-result { color: var(--green); font-weight: 700; }
+#sync-setup .back { padding: 10px 14px; background: var(--green); color: white; font-weight: 700; border-radius: 10px; text-decoration: none; }
 #sync-setup summary { padding: 8px 0; cursor: pointer; }
 .admin-jumps { display: flex; gap: 5px; margin-bottom: 14px; }
 .admin-jumps button { flex: 1; padding: 4px; white-space: nowrap; color: var(--green); font-weight: 700; border: 1px solid var(--line); background: #fff; }
