@@ -7,10 +7,11 @@
 ## スマホで歩数を連携する
 
 - **iPhone**　画面下の **歩数連携 → iPhone** で同意し、**連携キーを発行 → 連携キーをコピー** を押します。[ショートカットの追加と自動化](docs/shortcuts.md) を一度設定します。
-- **Android**　**歩数連携 → Android** で同意し、**Google アカウントで連携** を押します。Google Health に同期済みの歩数を初回と毎朝6時以降に取得します。Google Fit や端末だけにある歩数は取得できません。[Googleの設定手順](docs/google-health.md) を確認してください。
+- **Android（Automate）**　**歩数連携 → Android** から15分版のファイルを入手し、本人の設定コードを Automate に貼り付けます。[設定と受信確認の手順](docs/automate.md) を確認してください。
+- **Google Health を使う場合**　**歩数連携 → Google Health** で同意し、**Google アカウントで連携** を押します。Google Health に同期済みの歩数を初回と毎朝6時以降に取得します。Google Fit や端末だけにある歩数は取得できません。[Googleの設定手順](docs/google-health.md) を確認してください。
 - **旧Androidアプリを使っていた方**　同じ画面で **旧アプリの連携を解除** を押し、[旧版を停止](android/README.md) してください。配布終了だけでは端末に設定済みの自動送信は止まりません。
 
-対象は前日分の合計歩数です。手入力・修正欄はありません。既存の歩数を優先し、同じ日の再送では上書きしません。未取得の日は0歩に換算せず、グラフの達成率やExcelの対象から外れます。取得できなかった場合は、対象日が「昨日」のうちに再度連携してください。
+Automate は約15分ごとに、変化があった日の日計を送ります。同じ日の記録は増えたときだけ更新します。iPhone と Google Health は昨日の合計を取り込みます。他の方法で記録済みの日は上書きしません。手入力・修正欄はありません。未取得の日は0歩に換算せず、グラフの達成率やExcelの対象から外れます。Automate は通信が失敗した分を次回に再送します。iPhone と Google Health は対象日が「昨日」のうちに再度連携してください。
 
 ログアウト中も連携は最長180日間有効です。自動送信や自動取得だけではサイトの訪問日は増えません。ブラウザでは30分操作しないと自動ログアウトします。残り1分の案内が出たら、タップ、スクロール、キー入力で延長できます。画面を閉じていた場合は次に開いたときに期限を確認します。共有端末では **ログアウト** を押してください。この設定でSupabaseの認証トークン自体の有効期限は変わりません。
 
@@ -18,7 +19,7 @@
 
 1. [管理画面](https://okukou18.github.io/step-ranking/#admin) の **歩数連携の初期設定 → Supabase で歩数連携のSQLを開く** を押します。必要な設定だけが表示されます。
 2. Supabase のプロジェクト名が **step-ranking** であることを確認して **Run**。入力欄が空なら管理画面の **リンクで開けないときは設定用SQLを表示 → SQLをコピー** から貼り付けます。成功したら管理画面を更新します。
-3. **iPhone｜ショートカットの配布設定** を開いて[原本を用意](docs/shortcuts.md)します。Androidは **Android｜Google Health 連携の設定** から [Google Cloud と Supabase の初回設定](docs/google-health.md) を行います。利用者に案内する前に両方の実機で前日の取り込みを確認してください。
+3. **iPhone｜ショートカットの配布設定** を開いて[原本を用意](docs/shortcuts.md)します。Android の Automate は上の [受信設定](supabase/migrations/20261218000100_automate.sql) だけで使えます。Google Health も使う場合は **Android｜Google Health 連携の設定** から [Google Cloud と Supabase の初回設定](docs/google-health.md) を行います。利用者に案内する前に実機で各連携の受信を確認してください。
 
 既存サイトでは [更新用SQL](supabase/migrations/20261215000300_shortcuts.sql) の実行で歩数表への直接書き込みを止め、共有リンク欄を追加します。[受信用SQL](supabase/migrations/20261215000100_step_sync.sql) は未設定時のみ必要です。どちらも過去の歩数を残します。キーを持つ本人がショートカットの処理を編集できるため、計測元の真正性までは保証できません。
 
@@ -41,6 +42,7 @@
 | 管理者が参加者の記録を開く処理と削除の条件 | [参加者管理の設定](supabase/migrations/20261211000100_admin_participants.sql) | `get_step_participant`、`delete_step_participant` |
 | 訪問記録とExcelに出すデータの取得 | [訪問記録とExcelの設定](supabase/migrations/20261213000100_step_reports.sql) | `record_step_visit`、`get_step_export` |
 | 自動ログアウトと残り1分の案内 | [idle.js](src/idle.js) | `limit`、`check` |
+| Androidの15分送信 | [設定画面](src/automate.js)、[配布ファイルの生成](tools/automate/build.ts)、[受信](supabase/migrations/20261218000100_automate.sql) | `automateSync`、`receive_automate_steps` |
 | Googleの許可と自動取得 | [画面の操作](src/google-health.js)、[サーバー](supabase/functions/google-health/index.ts) | `resume`、`yesterdaySteps` |
 | スマホ側の手順と連携設定 | [step-sync.html](src/step-sync.html)、[step-sync.js](src/step-sync.js) | `sync-agree`、`create_step_sync` |
 | スマホからの歩数を受け付ける条件 | [歩数連携用SQL](supabase/migrations/20261215000100_step_sync.sql) | `receive_step_total` |

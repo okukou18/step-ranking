@@ -1,4 +1,4 @@
-<!-- 端末ごとに1つの方法を案内します。キーはこの画面を閉じたら消えます。 -->
+<!-- 端末に合わせて連携方法を案内します。キーはこの画面を閉じたら消えます。 -->
 <dialog id="sync-dialog" aria-labelledby="sync-title">
   <header class="section-heading">
     <h2 id="sync-title">歩数連携</h2>
@@ -7,7 +7,8 @@
   <div class="sync-body">
     <div class="platforms" aria-label="スマホの種類" role="group">
       <button type="button" id="ios-choice" aria-controls="direct-link">iPhone<span>ショートカット</span></button>
-      <button type="button" id="android-choice" aria-controls="google-panel">Android<span>Google Health</span></button>
+      <button type="button" id="automate-choice" aria-controls="automate-panel">Android<span>Automate</span></button>
+      <button type="button" id="android-choice" aria-controls="google-panel">Google<span>Health</span></button>
     </div>
     <!-- iPhoneでは自分専用の連携キーを最初に一度だけ設定します。 -->
     <section id="direct-link" aria-label="iPhoneの設定" hidden>
@@ -53,6 +54,37 @@
         </section>
         <button id="sync-revoke" class="danger" type="button" hidden>連携を解除</button>
         <p class="muted" id="stop-info" hidden>解除後も過去の記録は残ります。iPhone側でも自動実行と歩数の読み出しを停止してください。</p>
+      </div>
+    </section>
+    <!-- 測定・送信は端末内で継続。サイトを開いたままにする必要はありません。 -->
+    <section id="automate-panel" aria-label="Androidの自動送信" hidden>
+      <p>Automate で歩数を測り、約15分ごとに変化のあった日の日計を送ります。日付は日本時間です。</p>
+      <p id="automate-state" class="notice" role="status"></p>
+      <div id="automate-options" hidden>
+        <button id="automate-check" type="button" class="copy-field" hidden>受信結果を確認</button>
+        <details id="automate-setup">
+          <summary id="automate-title">Automate の設定手順</summary>
+          <h3>1　ファイルを取り込む</h3>
+          <p>初回は <a href="https://play.google.com/store/apps/details?id=com.llamalab.automate" target="_blank" rel="noopener noreferrer">Automate をインストール</a>。旧版の Android-Step-Daily が動いていれば STOP を押します。旧版の歩数は引き継がれません。</p>
+          <a id="automate-download" class="sync-action" href="./Android-Step-15min.flo" download>15分版をダウンロード</a>
+          <p>Automate の「︙」→「Import」で Android-Step-15min.flo を選び、この画面に戻ります。取り込みは初回だけです。</p>
+          <h3>2　自分の設定コードを用意</h3>
+          <div id="automate-start">
+            <label class="consent"><input type="checkbox" id="automate-agree">
+              <span>日付と合計歩数を送信し、順位の集計と管理者の確認に使うことに同意します。ログアウト後も最長180日間送信でき、いつでも解除できます。</span>
+            </label>
+            <button type="button" class="primary" id="automate-issue" disabled>設定コードを発行</button>
+          </div>
+          <div id="automate-issued" hidden>
+            <button type="button" class="primary" id="automate-copy">設定コードをコピー</button>
+            <textarea id="automate-value" aria-label="自分の設定コード" rows="3" readonly hidden></textarea>
+            <p>画面を閉じる前にコピーしてください。ほかの人には渡さず、設定後は別の文字をコピーしてください。</p>
+          </div>
+          <h3>3　自動送信を開始</h3>
+          <p>Automate で Android-Step-15min → START。身体活動・通知などの権限を確認し、設定コードを貼って OK を押します。開始後に歩いた分から計測します。</p>
+          <p>少し歩いて約15分後に「受信結果を確認」を押してください。省電力中は遅れる場合があります。圏外の分は次の通信時に再送します。</p>
+        </details>
+        <button type="button" id="automate-revoke" class="danger" hidden>Automate の連携を解除</button>
       </div>
     </section>
     <!-- AndroidではGoogleに同期された合計だけを、本人の許可を得て取得します。 -->

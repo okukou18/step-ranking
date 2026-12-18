@@ -23,10 +23,10 @@ const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY  // ブラ�
 // 両方の設定がある場合に接続を準備
 const supabase = projectUrl && publishableKey ? createClient(projectUrl, publishableKey) : null
 
-const sync = supabase && stepSync(supabase, projectUrl, publishableKey, supabaseSqlEditorUrl, yesterday, () => {
+const sync = supabase && stepSync(supabase, projectUrl, publishableKey, supabaseSqlEditorUrl, yesterday, (receivedDay = yesterday()) => {
   // 連携の結果を確認したら、対象日の歩数・達成率・順位をまとめて更新します。
   if (user && !byId('dashboard').hidden) {
-    dateField.value = yesterday()
+    dateField.value = receivedDay
     dateChanged()
   }
 })
@@ -172,8 +172,8 @@ async function loadDashboard(request) {
   const day = dateField.value  // 集計の基準となる日付
   // 今日の合計がまだ届いていない理由を、日付の切り替えに合わせて案内します。
   byId('sync-caption').textContent = day === today()
-    ? '今日の歩数は、明日の連携で取り込みます。'
-    : 'スマホから昨日の合計歩数を取り込みます。'
+    ? 'Automate は約15分ごとに更新します。iPhone・Google Health は明日の連携で取り込みます。'
+    : 'スマホから届いた日ごとの合計歩数を表示します。'
   const validDay = dateField.validity.valid  // 空欄や未来の日付を確認
   const userId = user.id  // Supabaseが本人を識別する内部ID
   byId('my-trend').hidden = true

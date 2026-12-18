@@ -1,3 +1,5 @@
+import { automateSync } from './automate.js'  // Androidの歩数を15分ごとに受け取る設定
+import automateSql from '../supabase/migrations/20261218000100_automate.sql?raw'  // 管理者が初回に使うSQL
 import { googleHealth } from './google-health.js'  // Androidからの許可と取得
 import dialogHtml from './step-sync.html?raw'  // 利用者向けの設定画面と原本の作り方
 import setupSql from '../supabase/migrations/20261215000100_step_sync.sql?raw'  // 初めて連携を使う場合の受信設定
@@ -14,6 +16,7 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl, yesterday, 
   document.body.insertAdjacentHTML('beforeend', dialogHtml)
   const dialog = byId('sync-dialog')
   const google = googleHealth(supabase, onSaved)
+  const automate = automateSync(supabase, projectUrl, publicKey, onSaved, needsReceiver)
   const state = byId('sync-state')
   const issue = byId('sync-issue')
   const revoke = byId('sync-revoke')
@@ -27,18 +30,24 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl, yesterday, 
   let version = 0  // 画面を閉じた後や別アカウントの応答を無視するための番号
   let checking = 0  // 確認中に再発行した場合は、古い確認結果を使いません。
   let key = ''  // 個人のキーは発行直後の画面だけで使います。
-  let android = /Android/i.test(navigator.userAgent)
+  let selected = /Android/i.test(navigator.userAgent) ? 'automate' : 'ios'
   let googleLoaded = false
   const readLink = () => supabase.from('settings').select('shortcut_url').eq('id', true).single()
 
-  // 片方の設定中にもう一方の説明を開いても、発行したキーや同意状態を保ちます。
-  function platform(useAndroid) {
-    android = useAndroid
-    byId('ios-choice').setAttribute('aria-pressed', String(!android))
-    byId('android-choice').setAttribute('aria-pressed', String(android))
-    byId('direct-link').hidden = android
-    byId('google-panel').hidden = !android
-    if (android && !googleLoaded) {
+  // AndroidではAutomateを先に表示。Googleの許可画面から戻ったときはGoogleを選びます。
+  function platform(name) {
+    if (selected === 'automate' && name !== selected) automate.reset()
+    selected = name
+    for (const [key, button, panel] of [
+      ['ios', 'ios-choice', 'direct-link'],
+      ['automate', 'automate-choice', 'automate-panel'],
+      ['google', 'android-choice', 'google-panel'],
+    ]) {
+      byId(button).setAttribute('aria-pressed', String(name === key))
+      byId(panel).hidden = name !== key
+    }
+    if (name === 'automate') void automate.refresh()
+    if (name === 'google' && !googleLoaded) {
       googleLoaded = true
       void google.show()
     }
@@ -56,6 +65,7 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl, yesterday, 
   function reset() {  // ログアウト・画面移動・閉じる操作の後は、個人ごとの状態を持ち越しません。
     version++
     checking++
+    automate.reset()
     google.reset()
     googleLoaded = false
     forgetKey()
@@ -147,10 +157,10 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl, yesterday, 
   function open(returning = false) {
     // Googleから戻った場合は、認可の結果を受け取る処理が状態確認を担当します。
     googleLoaded = returning
-    platform(returning || android)
     byId('no-template').hidden = true
     state.textContent = '連携状況を確認しています…'
     dialog.showModal()
+    platform(returning ? 'google' : selected)
     dialog.scrollTop = 0
     void refresh()
     void loadTemplate()
@@ -159,8 +169,9 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl, yesterday, 
   byId('sync-close').onclick = () => dialog.close()
   // 直接閉じた場合だけ状態を消します。画面移動直後に届いた古いclose通知は無視します。
   dialog.onclose = () => { if (!dialog.open && !byId('dashboard').hidden) reset() }
-  byId('ios-choice').onclick = () => platform(false)
-  byId('android-choice').onclick = () => platform(true)
+  byId('ios-choice').onclick = () => platform('ios')
+  byId('android-choice').onclick = () => platform('google')
+  byId('automate-choice').onclick = () => platform('automate')
   consent.onchange = () => { issue.disabled = !consent.checked }
   check.onclick = () => refresh(true)
 
@@ -169,7 +180,7 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl, yesterday, 
     if (!revoke.hidden && !confirm(remove ? 'ショートカットと旧アプリからの送信を停止しますか？ 過去の歩数は残ります。' : '古いキーでの送信は停止します。再発行しますか？')) return
     const request = ++checking
     busy(true)
-    const message = android ? byId('legacy-feedback') : feedback
+    const message = selected === 'google' ? byId('legacy-feedback') : feedback
     message.textContent = '処理中…'
     const { data, error } = await supabase.rpc(remove ? 'revoke_step_sync' : 'create_step_sync')
     if (request !== checking) return
@@ -200,9 +211,12 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl, yesterday, 
   // 初期設定が足りない場合だけ該当するSQLを表示。既存の連携を作り直さずに更新できます。
   async function checkAdmin() {
     const request = version
-    const [receiver, sharing] = await Promise.all([supabase.rpc('step_sync_status'), readLink()])
+    const [receiver, sharing, mobile] = await Promise.all([
+      supabase.rpc('step_sync_status'), readLink(), supabase.rpc('automate_sync_status'),
+    ])
     if (request !== version) return
-    const sql = [needsReceiver(receiver.error) && setupSql, needsSharing(sharing.error) && shortcutSql].filter(Boolean).join('\n')
+    const sql = [needsReceiver(receiver.error) && setupSql, needsSharing(sharing.error) && shortcutSql,
+      needsReceiver(mobile.error) && automateSql].filter(Boolean).join('\n')
     byId('sync-setup').hidden = !sql
     if (sql) {
       const url = editorUrl(sql.replace(/^\s*--.*$/gm, ''))  // 長いリンクを避けるため説明だけ省略
@@ -210,7 +224,7 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl, yesterday, 
       if (url) byId('sync-setup-link').href = url
       byId('sync-sql').textContent = sql
     }
-    if ((receiver.error && !needsReceiver(receiver.error)) || (sharing.error && !needsSharing(sharing.error))) {
+    if ((mobile.error && !needsReceiver(mobile.error)) || (receiver.error && !needsReceiver(receiver.error)) || (sharing.error && !needsSharing(sharing.error))) {
       byId('sync-admin-error').textContent = '歩数連携の設定が確認できません。ページを更新してください。'
     }
     if (!receiver.error && !sharing.error && byId('shortcut-setup').hidden) {
@@ -277,7 +291,8 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl, yesterday, 
   }
 
   return {
-    checkAdmin, reset, refresh,
+    checkAdmin, reset,
+    refresh: () => selected === 'automate' ? automate.refresh() : refresh(),
     resume: userId => google.resume(userId, () => open(true)),  // Googleから戻った端末ではAndroid側を表示
   }
 }
