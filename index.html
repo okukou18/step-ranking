@@ -201,7 +201,7 @@
         <!-- 連携に必要な窓口がまだない場合だけ、管理者に準備方法を案内します。 -->
         <section id="sync-setup" class="card" hidden>
           <h2>歩数連携の初期設定</h2>
-          <p>Android の15分送信やショートカットの受信に必要な設定を追加します。下のリンクを開いて「Run」を押し、成功したらこのページを更新してください。保存済みの歩数は残ります。</p>
+          <p>Android の15分送信やiPhoneの今日・昨日の歩数の受信に必要な設定を追加します。下のリンクを開いて「Run」を押し、成功したらこのページを更新してください。保存済みの歩数は残ります。</p>
           <a id="sync-setup-link" class="back" target="_blank" rel="noopener noreferrer">Supabase で歩数連携のSQLを開く</a>
           <details class="registration-query">
             <summary>リンクで開けないときは設定用SQLを表示</summary>
@@ -215,8 +215,14 @@
           <p>管理者のiPhoneで一度だけ原本を作ります。個人の連携キーは入れず、送信先が下の手順と一致することを確認してください。</p>
           <div id="admin-recipe"></div>
           <p>原本の「共有」から「iCloudリンクをコピー」を選び、下に貼り付けます。</p>
+          <!-- 今日用の原本は昨日用とは別に登録し、既存の配布先を変えません。 -->
+          <form id="iphone-form" hidden>
+            <label>今日の歩数を送信<input id="iphone-url" type="url" placeholder="https://www.icloud.com/shortcuts/…" autocomplete="off" spellcheck="false"></label>
+            <button type="submit" class="primary">今日用の共有リンクを保存</button>
+            <p id="iphone-status" class="feedback" role="status"></p>
+          </form>
           <form id="shortcut-form">
-            <label>参加者に配るリンク<input id="shortcut-url" type="url" placeholder="https://www.icloud.com/shortcuts/…" autocomplete="off" spellcheck="false"></label>
+            <label>昨日の歩数を送信<input id="shortcut-url" type="url" placeholder="https://www.icloud.com/shortcuts/…" autocomplete="off" spellcheck="false"></label>
             <p class="muted">空欄で保存すると配布を停止します。追加済みのショートカットは残ります。</p>
             <button type="submit" class="primary">共有リンクを保存</button>
           </form>

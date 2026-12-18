@@ -12,12 +12,13 @@
     </div>
     <!-- iPhoneでは自分専用の連携キーを最初に一度だけ設定します。 -->
     <section id="direct-link" aria-label="iPhoneの設定" hidden>
-      <p>標準の「ショートカット」でヘルスケアから昨日の歩数を集計します。日付は日本時間です。</p>
+      <p>歩数の送信先　<strong id="iphone-account">確認中…</strong></p>
+      <p id="iphone-mode">ヘルスケアの歩数をショートカットで送ります。</p></p>
       <p id="sync-state" class="notice" role="status"></p>
       <div id="sync-options" hidden>
         <section id="sync-permission">
           <h3 id="key-title">1　連携キーを発行</h3>
-          <p id="first-sync">発行したキーをショートカットに設定すると、毎日自動で送信できます。</p>
+          <p id="first-sync">今日用と昨日用の両方に、同じ自分専用のキーを使います。</p>
           <label class="consent"><input type="checkbox" id="sync-agree">
             <span>日付と合計歩数を送り、順位の集計と管理者の確認に使うことに同意します。ログアウト後も最長180日間送信でき、いつでも解除できます。</span>
           </label>
@@ -32,18 +33,21 @@
         <section id="ios-guide" hidden>
           <details id="install-guide">
             <summary id="install-title">2　ショートカットを追加</summary>
-            <a id="shortcut-link" class="sync-action" target="_blank" rel="noopener noreferrer" hidden>iCloudから追加する ↗</a>
+            <a id="iphone-link" class="sync-action" target="_blank" rel="noopener noreferrer" hidden>今日用をiCloudから追加 ↗</a>
+            <a id="shortcut-link" class="sync-action" target="_blank" rel="noopener noreferrer" hidden>昨日用をiCloudから追加 ↗</a>
             <p id="no-template" class="muted">共有リンクはまだありません。管理者に確認するか、下の作り方で準備できます。</p>
             <p class="muted">キーを貼る前に、送信先が <b class="sync-host"></b> だけであることを確認してください。設定後は共有しないでください。</p>
-            <p>「昨日の歩数を送信」の「…」を押し、先頭の「テキスト」を自分の連携キーに置き換えて「完了」。追加時にキーを設定した場合は不要です。</p>
+            <p>追加したショートカットの「…」を押し、先頭の「テキスト」を自分の連携キーに置き換えて「完了」。追加時にキーを設定した場合は不要です。</p>
             <div id="participant-recipe"></div>
           </details>
           <h3 id="run-title">3　送信と確認</h3>
           <p>初回はロックを解除して実行し、歩数の読み出しと送信を許可します。実行後はこの画面に戻ってください。</p>
-          <a id="shortcut-run" class="sync-action" href="shortcuts://run-shortcut?name=昨日の歩数を送信">ショートカットを実行</a>
+          <a id="iphone-run" class="sync-action" href="shortcuts://run-shortcut?name=今日の歩数を送信" hidden>今日の歩数を送信</a>
+          <a id="shortcut-run" class="sync-action" href="shortcuts://run-shortcut?name=昨日の歩数を送信">昨日の歩数を送信</a>
           <button id="sync-check" class="copy-field" type="button">送信結果を確認</button>
           <details id="automation-guide">
             <summary>毎日自動で送る設定</summary>
+            <p>今日用は、例えば毎日18時に「今日の歩数を送信」を実行します。翌朝は次の手順で昨日用を実行すると、夜の分も反映できます。15分ごとの実行は保証されません。</p>
             <ol>
               <li>「ショートカット」→「オートメーション」→「＋」→「時刻」を選択。</li>
               <li>例として午前9時、「毎日」「すぐに実行」を選んで「次へ」。</li>
@@ -125,10 +129,10 @@
   <details class="recipe">
     <summary>ショートカットの作り方</summary>
     <ol>
-      <li>iPhoneの「ショートカット」→「＋」で「昨日の歩数を送信」を作成。最初に「テキスト」を追加し、中に「連携キーを貼る」と書きます。原本には本物のキーを入れません。</li>
-      <li>「ヘルスケアサンプルを検索」で種類は「歩数」、開始日は「昨日」、制限はオフ。複数の機器がある場合は、重複を避けるためソースを1つに絞ります。</li>
+      <li>iPhoneの「ショートカット」→「＋」で「今日の歩数を送信」または「昨日の歩数を送信」を作成。最初に「テキスト」を追加し、中に「連携キーを貼る」と書きます。原本には本物のキーを入れません。</li>
+      <li>「ヘルスケアサンプルを検索」で種類は「歩数」、開始日は今日用なら「今日」、昨日用なら「昨日」。件数の制限はオフ。複数の機器がある場合は、重複を避けるためソースを1つに絞ります。</li>
       <li>「もし」でサンプルに値がないときは「このショートカットを停止」。「もし」の終了後に「統計を計算」で検索結果の「値」を合計し、「数字を丸める」で整数にします。</li>
-      <li>「日付を調整」で「現在の日付」から1日を引き、「日付をフォーマット」でカスタムの <code>yyyy-MM-dd</code> にします。端末は日本時間で使います。</li>
+      <li>今日用は「現在の日付」をそのまま使い、昨日用のみ「日付を調整」で1日を引きます。「日付をフォーマット」でカスタムの <code>yyyy-MM-dd</code> にします。端末は日本時間で使います。</li>
       <li>「URLの内容を取得」のURLに下の送信先を貼り、方法は <b>POST</b>。ヘッダの名前は <code>apikey</code>、値は下の公開キーです。
         <button type="button" class="copy-field copy-url">送信先をコピー</button>
         <button type="button" class="copy-field copy-public">公開キーをコピー</button>
@@ -142,6 +146,6 @@
         </dl>
       </li>
     </ol>
-    <p>「完了」で保存します。機器を絞るとヘルスケアの表示と差が出る場合があります。</p>
+    <p>「完了」で保存します。もう一方は複製して名前・検索日・送信日を変更します。機器を絞るとヘルスケアの表示と差が出る場合があります。</p>
   </details>
 </template>

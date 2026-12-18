@@ -23,7 +23,7 @@ const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY  // ブラ�
 // 両方の設定がある場合に接続を準備
 const supabase = projectUrl && publishableKey ? createClient(projectUrl, publishableKey) : null
 
-const sync = supabase && stepSync(supabase, projectUrl, publishableKey, supabaseSqlEditorUrl, yesterday, (receivedDay = yesterday()) => {
+const sync = supabase && stepSync(supabase, projectUrl, publishableKey, supabaseSqlEditorUrl, (receivedDay = yesterday()) => {
   // 連携の結果を確認したら、対象日の歩数・達成率・順位をまとめて更新します。
   if (user && !byId('dashboard').hidden) {
     dateField.value = receivedDay
@@ -172,7 +172,7 @@ async function loadDashboard(request) {
   const day = dateField.value  // 集計の基準となる日付
   // 今日の合計がまだ届いていない理由を、日付の切り替えに合わせて案内します。
   byId('sync-caption').textContent = day === today()
-    ? 'Automate は約15分ごとに更新します。iPhone・Google Health は明日の連携で取り込みます。'
+    ? 'iPhone は「今日の歩数を送信」、Automate は約15分ごとに更新します。Google Health は翌日取り込みます。'
     : 'スマホから届いた日ごとの合計歩数を表示します。'
   const validDay = dateField.validity.valid  // 空欄や未来の日付を確認
   const userId = user.id  // Supabaseが本人を識別する内部ID
@@ -195,7 +195,7 @@ async function loadDashboard(request) {
   byId('greeting').textContent = profile.display_name + ' さん'
   byId('account-number').textContent = 'ユーザーID ' + profile.user_number
   // 連携画面にも本人の番号を表示。送信先は引き続きSupabaseがログイン情報から決定します。
-  byId('automate-account').textContent = 'ユーザーID ' + profile.user_number
+  byId('iphone-account').textContent = byId('automate-account').textContent = 'ユーザーID ' + profile.user_number
   byId('automate-start').disabled = false
   const ownTeam = teams.find((team) => team.team_id === profile.team_id)  // 順位表の中から自分のチームを探す
   byId('my-team').textContent = ownTeam ? ownTeam.team_name + ' · ' + ownTeam.team_rank + '位' : 'チーム未所属'
@@ -888,7 +888,7 @@ async function changeUser(nextUser, fresh = false) {
   ++screenRequest  // 前のアカウントで読み込み中だった結果を無効にする
   idle.stop()
   sync.reset()
-  byId('automate-account').textContent = '確認中…'
+  byId('iphone-account').textContent = byId('automate-account').textContent = '確認中…'
   byId('automate-start').disabled = true
   user = nextUser
   // 別のアカウントで入り直したら自動集計の対象日を表示

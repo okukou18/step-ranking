@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 
-test('連携だけで本人の前日分を保存し、既存の歩数を維持。配布リンクは管理者だけが更新', async t => {
+test('iPhoneの今日・昨日の送信と既存データの保護。配布リンクは管理者だけが更新', async t => {
   const db = new PGlite()
   t.after(() => db.close())
   const load = async name => db.exec(await readFile('supabase/' + name, 'utf8'))
@@ -104,6 +104,48 @@ test('連携だけで本人の前日分を保存し、既存の歩数を維持�
   await db.exec("reset role; update public.step_sync_links set expires_at = now() - interval '1 day'")
   await phone()
   await refused(send(second, 30))
+  // 旧版から更新。端末は今日の累計を何度でも送れます。実データには接続しません。
+  await db.exec('reset role')
+  const iphone = 'migrations/20261218000200_iphone.sql'
+  await load(iphone)
+  await load(iphone)
+  await login(2)
+  const publish = url => db.query('update public.settings set today_shortcut_url=$1 returning today_shortcut_url', [url])
+  await publish(link)
+  await assert.rejects(publish('https://example.org/'), { code: '23514' })
+  const adminKey = await value(create)
+  await login(1)
+  assert.equal((await publish(null)).rows.length, 0)
+  const current = await value(create)
+  const today = yesterday + ' + 1'
+  await phone()
+  await refused(value(status))
+  await refused(send(first, 500, today))
+  await assert.rejects(send(current, 500, today + ' + 1'), { code: '22023' })
+  await assert.rejects(send(current, 0, today), { code: '22023' })
+  await send(current, 107, today)
+  await send(current, 240, today)
+  await send(current, 240, today)
+  await send(current, 108, today)
+  await send(adminKey, 99, today)
+  await login(1)
+  const result = await value(status)
+  assert.equal(result.step_count, 240)
+  assert.ok(result.last_at)
+  assert.equal(result.last_day, await value('select (' + today + ')::text'))
+  await phone()
+  await send(current, 3000)
+  await login(1)
+  assert.equal(await getSteps(), 1234)  // 以前の確定分を保護
+  // 翌朝の再送を再現。今日から記録を始めた行だけは昨日の最終合計で更新可能です。
+  await db.exec("reset role; update public.steps set iphone_partial=true where user_id='" + user(1) + "' and day=" + yesterday)
+  await phone()
+  await send(current, 3456)
+  await login(1)
+  assert.equal(await getSteps(), 3456)
+  await value(revoke)
+  await phone()
+  await refused(send(current, 999, today))
   await db.exec("reset role; delete from auth.users where id='" + user(2) + "'")
   assert.equal(await value('select count(*)::int from public.step_sync_links'), 0)
 })

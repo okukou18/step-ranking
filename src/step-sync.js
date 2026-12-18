@@ -1,3 +1,4 @@
+import iphoneSql from '../supabase/migrations/20261218000200_iphone.sql?raw'  // iPhone当日分の受信と原本の配布
 import { automateSync } from './automate.js'  // Androidの歩数を15分ごとに受け取る設定
 import automateSql from '../supabase/migrations/20261218000100_automate.sql?raw'  // 管理者が初回に使うSQL
 import { googleHealth } from './google-health.js'  // Androidからの許可と取得
@@ -11,7 +12,7 @@ const validLink = url => typeof url === 'string' && /^https:\/\/www\.icloud\.com
 const needsReceiver = error => ['PGRST202', '42883'].includes(error?.code)
 const needsSharing = error => ['PGRST204', '42703'].includes(error?.code)
 
-export function stepSync(supabase, projectUrl, publicKey, editorUrl, yesterday, onSaved) {
+export function stepSync(supabase, projectUrl, publicKey, editorUrl, onSaved) {
   // このHTMLは同梱した固定の説明文です。利用者の入力やキーはHTMLに混ぜません。
   document.body.insertAdjacentHTML('beforeend', dialogHtml)
   const dialog = byId('sync-dialog')
@@ -32,6 +33,9 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl, yesterday, 
   let key = ''  // 個人のキーは発行直後の画面だけで使います。
   let selected = /Android/i.test(navigator.userAgent) ? 'automate' : 'ios'
   let googleLoaded = false
+  // 昨日用だけの環境でも引き続き利用できるよう、今日用の設定は別に読みます。
+  const readToday = () => supabase.from('settings').select('today_shortcut_url').eq('id', true).single()
+  const todayLink = byId('iphone-link')
   const readLink = () => supabase.from('settings').select('shortcut_url').eq('id', true).single()
 
   // AndroidではAutomateを先に表示。Googleの許可画面から戻ったときはGoogleを選びます。
@@ -76,6 +80,10 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl, yesterday, 
     byId('sync-admin-error').textContent = byId('shortcut-status').textContent = ''
     urlField.value = ''
     form.querySelector('button').disabled = false
+    byId('iphone-url').value = byId('iphone-status').textContent = ''
+    byId('iphone-form').hidden = byId('iphone-run').hidden = todayLink.hidden = true
+    byId('iphone-form').querySelector('button').disabled = false
+    todayLink.removeAttribute('href')
     template.removeAttribute('href')
     template.hidden = true
     for (const element of dialog.querySelectorAll('details')) element.open = false
@@ -87,13 +95,12 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl, yesterday, 
     if (info) {
       const end = new Date(info.expires_at).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' })
       label = info.active ? 'キー発行済み（期限 ' + end + '）' : '期限切れです。再発行してください。'
-      // 古い送信が成功していても、今回の受け取りが済んだようには表示しません。
-      if (info.last_day === yesterday()) {
+      // 最終受信の対象日と保存済みの歩数を表示。通信失敗時に古い結果と区別できます。
+      if (info.last_day) {
         label += '　' + info.last_day + (info.saved ? ' の歩数を取り込みました。' : ' は記録済みです。')
-      } else if (info.active) {
-        label += '　昨日の送信は未確認です。'
-        if (info.last_day) label += ' 最終受信分 ' + info.last_day
-      }
+        if (info.step_count != null) label += ' 保存値 ' + info.step_count.toLocaleString('ja-JP') + '歩'
+        if (info.last_at) label += '　最終受信 ' + new Date(info.last_at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })
+      } else if (info.active) label += '　受信を待っています。'
     }
     if (key && !info?.active) forgetKey()
     state.textContent = label
@@ -134,19 +141,27 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl, yesterday, 
     showStatus(data)
     if (manualCheck) {
       feedback.textContent = ''
-      if (data?.last_day === yesterday()) onSaved()
+      if (data?.last_day) onSaved(data.last_day)
       state.scrollIntoView({ block: 'center' })
     }
   }
 
   async function loadTemplate() {  // 原本が未登録でもショートカットを自分で設定できます。
     const request = version
-    const { data, error } = await readLink()
+    const [{ data, error }, current] = await Promise.all([readLink(), readToday()])
     if (request !== version) return
+    byId('iphone-run').hidden = !!current.error
+    byId('iphone-mode').textContent = current.error
+      ? '昨日用が使えます。今日用は管理者の受信設定後に利用できます。'
+      : 'ヘルスケアから今日の累計を送信できます。翌朝は昨日用で夜の分も反映できます。'
+    if (validLink(current.data?.today_shortcut_url)) {
+      todayLink.href = current.data.today_shortcut_url
+      todayLink.hidden = false
+    }
     if (validLink(data?.shortcut_url)) {
       template.href = data.shortcut_url
       template.hidden = false
-    } else {
+    } else if (todayLink.hidden) {
       byId('no-template').hidden = false
       byId('no-template').textContent = error && !needsSharing(error)
         ? 'リンクを読み込めません。通信を確認し、開き直してください。'
@@ -211,12 +226,12 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl, yesterday, 
   // 初期設定が足りない場合だけ該当するSQLを表示。既存の連携を作り直さずに更新できます。
   async function checkAdmin() {
     const request = version
-    const [receiver, sharing, mobile] = await Promise.all([
-      supabase.rpc('step_sync_status'), readLink(), supabase.rpc('automate_sync_status'),
+    const [receiver, sharing, mobile, iphone] = await Promise.all([
+      supabase.rpc('step_sync_status'), readLink(), supabase.rpc('automate_sync_status'), readToday(),
     ])
     if (request !== version) return
     const sql = [needsReceiver(receiver.error) && setupSql, needsSharing(sharing.error) && shortcutSql,
-      needsReceiver(mobile.error) && automateSql].filter(Boolean).join('\n')
+      needsReceiver(mobile.error) && automateSql, needsSharing(iphone.error) && iphoneSql].filter(Boolean).join('\n')
     byId('sync-setup').hidden = !sql
     if (sql) {
       const url = editorUrl(sql.replace(/^\s*--.*$/gm, ''))  // 長いリンクを避けるため説明だけ省略
@@ -224,7 +239,11 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl, yesterday, 
       if (url) byId('sync-setup-link').href = url
       byId('sync-sql').textContent = sql
     }
-    if ((mobile.error && !needsReceiver(mobile.error)) || (receiver.error && !needsReceiver(receiver.error)) || (sharing.error && !needsSharing(sharing.error))) {
+    if (!iphone.error && byId('iphone-form').hidden) {
+      byId('iphone-url').value = iphone.data.today_shortcut_url ?? ''
+      byId('iphone-form').hidden = false
+    }
+    if ((iphone.error && !needsSharing(iphone.error)) || (mobile.error && !needsReceiver(mobile.error)) || (receiver.error && !needsReceiver(receiver.error)) || (sharing.error && !needsSharing(sharing.error))) {
       byId('sync-admin-error').textContent = '歩数連携の設定が確認できません。ページを更新してください。'
     }
     if (!receiver.error && !sharing.error && byId('shortcut-setup').hidden) {
@@ -233,12 +252,15 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl, yesterday, 
     }
   }
 
-  form.onsubmit = async event => {  // 表示上の制限に加え、管理者かどうかはSupabaseでも確認します。
+  // 今日用と昨日用の共有リンクは個別に保存し、編集権限はSupabaseでも確認します。
+  form.onsubmit = event => saveTemplate(event, 'shortcut', 'shortcut_url')
+  byId('iphone-form').onsubmit = event => saveTemplate(event, 'iphone', 'today_shortcut_url')
+  async function saveTemplate(event, prefix, column) {
     event.preventDefault()
-    const message = byId('shortcut-status')
-    const submit = form.querySelector('button')
+    const message = byId(prefix + '-status')
+    const submit = event.currentTarget.querySelector('button')
     if (byId('admin').hidden || submit.disabled) return
-    const link = urlField.value.trim()
+    const link = byId(prefix + '-url').value.trim()
     if (link && !validLink(link)) {
       message.textContent = '「iCloudリンクをコピー」で取得したショートカットのURLを貼ってください。'
       return
@@ -246,8 +268,8 @@ export function stepSync(supabase, projectUrl, publicKey, editorUrl, yesterday, 
     const request = version
     submit.disabled = true
     message.textContent = '保存中…'
-    const { error } = await supabase.from('settings').update({ shortcut_url: link || null })
-      .eq('id', true).select('shortcut_url').single()
+    const { error } = await supabase.from('settings').update({ [column]: link || null })
+      .eq('id', true).select(column).single()
     if (request !== version) return
     submit.disabled = false
     message.textContent = error ? '保存できませんでした。権限と通信を確認してください。'
