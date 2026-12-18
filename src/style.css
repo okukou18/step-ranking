@@ -361,7 +361,11 @@ body:has(dialog[open]) { overflow: hidden; }
 }
 #automate-panel h3 { font-size: 1rem; }
 #automate-setup { border-block: 1px solid var(--line); margin-block: 12px; }
-#automate-title { min-height: 44px; cursor: pointer; color: var(--green); padding-block: 12px; font-weight: 700; }
+/* 初回の取り込みは折りたたみ、連携済みの端末では操作を省けるようにします。 */
+#automate-start { border: 0; padding: 0; margin: 12px 0; min-width: 0; }
+#automate-install { margin-bottom: 10px; }
+#automate-result { font-weight: 700; color: var(--green); }
+#automate-title, #automate-install summary { min-height: 44px; cursor: pointer; color: var(--green); padding-block: 12px; font-weight: 700; }
 #automate-download, #automate-copy { margin-bottom: 10px; }
 #automate-state { white-space: pre-line; }
 /* Androidの同意欄と取得結果をまとめます。 */

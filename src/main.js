@@ -194,6 +194,9 @@ async function loadDashboard(request) {
 
   byId('greeting').textContent = profile.display_name + ' さん'
   byId('account-number').textContent = 'ユーザーID ' + profile.user_number
+  // 連携画面にも本人の番号を表示。送信先は引き続きSupabaseがログイン情報から決定します。
+  byId('automate-account').textContent = 'ユーザーID ' + profile.user_number
+  byId('automate-start').disabled = false
   const ownTeam = teams.find((team) => team.team_id === profile.team_id)  // 順位表の中から自分のチームを探す
   byId('my-team').textContent = ownTeam ? ownTeam.team_name + ' · ' + ownTeam.team_rank + '位' : 'チーム未所属'
   const percentage = dailyRate(entry?.step_count ?? 0, settings.daily_goal)  // 達成率の計算はstep-chart.jsにある
@@ -885,6 +888,8 @@ async function changeUser(nextUser, fresh = false) {
   ++screenRequest  // 前のアカウントで読み込み中だった結果を無効にする
   idle.stop()
   sync.reset()
+  byId('automate-account').textContent = '確認中…'
+  byId('automate-start').disabled = true
   user = nextUser
   // 別のアカウントで入り直したら自動集計の対象日を表示
   if (fresh) dateField.value = yesterday()
